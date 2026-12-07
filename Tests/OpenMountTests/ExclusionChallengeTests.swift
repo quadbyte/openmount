@@ -27,7 +27,7 @@ import ObjectiveC.runtime
 /// them (Swift Testing serializes MainActor code between suspensions and
 /// these tests have none).
 @MainActor
-@Suite
+@Suite(.serialized)
 struct ExclusionChallengeTests {
 
     // MARK: - Probe helpers (suite-local copies; see SettingsViewTests)
@@ -114,6 +114,35 @@ struct ExclusionChallengeTests {
         #expect(PanelRunModalBox.calls == 2)
         // A fresh panel carries no URL: both branches return nil, and the
         // guard/return mechanics of runKeyFilePanel executed for real.
+        #expect(okResult == nil)
+        #expect(cancelResult == nil)
+    }
+
+    @Test func runRefreshFolderPanelBothResponsesThroughASwizzledModal() {
+        let sel = #selector(NSSavePanel.runModal)
+        guard let original = class_getInstanceMethod(NSOpenPanel.self, sel),
+              let box = class_getInstanceMethod(PanelRunModalBox.self, #selector(PanelRunModalBox.probeRunModal)) else {
+            Issue.record("runModal method lookup failed")
+            return
+        }
+        method_exchangeImplementations(original, box)
+        defer { method_exchangeImplementations(original, box) }
+
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let drive = CloudDrive(
+            name: "Drive",
+            remoteName: "gdrive",
+            provider: .googleDrive,
+            mountPath: fx.root.appendingPathComponent("Drive").path
+        )
+        PanelRunModalBox.calls = 0
+        PanelRunModalBox.response = .OK
+        let okResult = DriveRow.runRefreshFolderPanel(for: drive)
+        PanelRunModalBox.response = .cancel
+        let cancelResult = DriveRow.runRefreshFolderPanel(for: drive)
+
+        #expect(PanelRunModalBox.calls == 2)
         #expect(okResult == nil)
         #expect(cancelResult == nil)
     }
