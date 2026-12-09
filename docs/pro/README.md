@@ -21,7 +21,7 @@ This branch contains the Pro version of OpenMount — the paid, Apple-integrated
 
 ```
 quadbyte/openmount
-  ├── main  ← synced with sulstonzh/openmount (the OSS code, read-only)
+  ├── main  ← synced with sulthonzh/openmount (the OSS code, read-only)
   │
   └── pro   ← THIS branch: OSS code + Pro features + Pro releases
               Pro development happens here
@@ -54,7 +54,7 @@ git push origin pro
 
 | Tier | Price | Channel |
 |---|---|---|
-| Free | $0 | github.com/sulstonzh/openmount (unlimited, all OSS features) |
+| Free | $0 | github.com/sulthonzh/openmount (unlimited, all OSS features) |
 | Pro | $14.99 once | Mac App Store |
 | Pro (direct) | $19 once | quadbyte.com |
 | Teams | $49/seat/year | B2B |
