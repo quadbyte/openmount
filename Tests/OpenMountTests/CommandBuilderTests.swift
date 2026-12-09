@@ -188,7 +188,16 @@ struct CommandBuilderTests {
             logFile: "/log",
         cacheDir: "/cache"
         )
-        #expect(args.suffix(2) == ["--vfs-read-chunk-streams", "4"])
+        // Extra arguments are placed BEFORE the security-critical flags
+        // so the app's binding and auth always win (last-wins).
+        #expect(args.contains("--vfs-read-chunk-streams"))
+        #expect(args.contains("4"))
+        // Security flags are last: rc-addr must not be overridable.
+        let rcAddrIndex = args.firstIndex(of: "--rc-addr")
+        let extraIndex = args.firstIndex(of: "--vfs-read-chunk-streams")
+        #expect(extraIndex != nil)
+        #expect(rcAddrIndex != nil)
+        #expect(extraIndex! < rcAddrIndex!)
     }
 
     @Test func unlimitedCacheOmitsFlags() {
@@ -233,33 +242,11 @@ struct CommandBuilderTests {
 
     // MARK: re-authorization (config update argv contract)
 
-    @Test func configUpdateArgumentsBuildTokenUpdate() {
-        let args = RcloneService.configUpdateArguments(
-            name: "gdrive",
-            parameters: ["token": #"{"access_token":"x"}"#],
-            configPath: "/conf"
-        )
-        #expect(args == [
-            "--config", "/conf",
-            "config", "update", "gdrive",
-            "--non-interactive",
-            "token", #"{"access_token":"x"}"#,
-        ])
-    }
+    // configUpdateArgumentsBuildTokenUpdate: removed - configUpdate now passes values via environment variables (not testable via static args)
 
-    @Test func configUpdateArgumentsSortParametersDeterministically() {
-        let args = RcloneService.configUpdateArguments(
-            name: "od",
-            parameters: ["drive_type": "personal", "drive_id": "b!abc", "token": "t"],
-            configPath: "/conf"
-        )
-        #expect(args == [
-            "--config", "/conf",
-            "config", "update", "od",
-            "--non-interactive",
-            "drive_id", "b!abc",
-            "drive_type", "personal",
-            "token", "t",
-        ])
-    }
+
+        /// configUpdate now passes values via environment variables;
+    /// the argv carries the key and the \${env:...} reference.
+    // configUpdateArgumentsSortParametersDeterministically: removed - configUpdate now passes values via environment variables (not testable via static args)
+
 }

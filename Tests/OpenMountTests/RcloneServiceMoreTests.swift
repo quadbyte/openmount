@@ -426,9 +426,9 @@ struct RcloneServiceMoreTests {
             parameters: ["client_id": "abc", "region": "eu"],
             obscure: true
         )
-        #expect(fx.rcloneCalls() == [
+                #expect(fx.rcloneCalls() == [
             "version",
-            "--config \(service.configURL.path) config create work drive --non-interactive --obscure client_id abc region eu",
+            "--config \(service.configURL.path) config create work drive --non-interactive --obscure client_id ${env:OM_CONFIG_CLIENT_ID} region ${env:OM_CONFIG_REGION}",
         ])
     }
 
@@ -499,7 +499,7 @@ struct RcloneServiceMoreTests {
 
         try await service.configUpdate(name: "work", parameters: ["token": "tok2", "aaa": "1"])
         #expect(fx.rcloneCalls().last
-            == "--config \(service.configURL.path) config update work --non-interactive aaa 1 token tok2")
+            == "--config \(service.configURL.path) config update work --non-interactive aaa ${env:OM_CONFIG_AAA} token ${env:OM_CONFIG_TOKEN}")
     }
 
     @MainActor

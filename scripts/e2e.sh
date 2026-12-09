@@ -11,6 +11,9 @@ mkdir -p "$OUT"
 
 CORE_SOURCES=(
     Sources/OpenMountCore/Utilities.swift
+    Sources/OpenMountCore/Models/MountBackend.swift
+    Sources/OpenMountCore/Models/VFSSettings.swift
+    Sources/OpenMountCore/Models/CloudDrive.swift
     Sources/OpenMountCore/Models/MountConfig.swift
     Sources/OpenMountCore/Models/ProviderCatalog.swift
     Sources/OpenMountCore/Models/MountState.swift
@@ -21,6 +24,8 @@ CORE_SOURCES=(
     Sources/OpenMountCore/Services/RcloneService.swift
     Sources/OpenMountCore/Services/DependencyManager.swift
     Sources/OpenMountCore/Services/OAuthService.swift
+    Sources/OpenMountCore/Services/ServiceProtocols.swift
+    Sources/OpenMountCore/Services/Brand.swift
     Sources/OpenMountCore/Services/MountManager.swift
     Sources/OpenMountCore/Services/NetworkMonitor.swift
     Sources/OpenMountCore/Services/LoginItemManager.swift

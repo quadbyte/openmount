@@ -380,7 +380,9 @@ struct AddConnectionView: View {
     /// before anything is saved.
     private var mountPathCollisionMessage: String? {
         let path = effectiveMountPath
-        guard let conflict = store.conflictingDrive(mountPath: path, excluding: UUID()) else { return nil }
+        // Exclude the drive being edited so it doesn't collide with itself.
+        guard let conflict = store.conflictingDrive(
+            mountPath: path, excluding: state.editSeedDriveID ?? UUID()) else { return nil }
         return "\(conflict.name) already mounts at \(path). Choose a different folder or drive name."
     }
 
@@ -844,7 +846,7 @@ struct AddConnectionView: View {
                     .frame(width: 200)
                 }
                 Toggle("Read-only mount", isOn: $state.readOnly)
-                Toggle("Mount automatically when OpenMount starts", isOn: $state.mountAtLogin)
+                Toggle("Mount automatically when \(Brand.appName) starts", isOn: $state.mountAtLogin)
 
                 Divider()
 
@@ -1384,7 +1386,7 @@ struct OAuthPane: View {
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
-                Text("Opens your browser for the official sign-in flow. OpenMount never sees your password; it only stores the resulting access token in your local rclone config (mode 600).")
+                Text("Opens your browser for the official sign-in flow. \(Brand.appName) never sees your password; it only stores the resulting access token in your local rclone config (mode 600).")
                     .font(.caption).foregroundColor(.secondary)
             }
         }

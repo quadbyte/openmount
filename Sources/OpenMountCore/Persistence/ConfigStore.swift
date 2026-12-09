@@ -69,11 +69,11 @@ final class ConfigStore: ObservableObject {
     let directory: URL
     private var fileURL: URL { directory.appendingPathComponent("config.json") }
 
-    /// Default: ~/Library/Application Support/OpenMount (created, mode 700).
+    /// Default: ~/Library/Application Support/<Brand.supportDirectoryName> (created, mode 700).
     static func defaultDirectory() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let dir = base.appendingPathComponent("OpenMount", isDirectory: true)
+        let dir = base.appendingPathComponent(Brand.supportDirectoryName, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
         return dir
@@ -85,7 +85,13 @@ final class ConfigStore: ObservableObject {
 
     // MARK: - Load / persist
 
+    /// True when the last load failed (corrupt file). Persist is
+    /// blocked until the failure is acknowledged so a corrupt file
+    /// is never silently overwritten with an empty drive list.
+    private(set) var loadFailed = false
+
     func load() {
+        loadFailed = false
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         do {
             let data = try Data(contentsOf: fileURL)
@@ -95,16 +101,29 @@ final class ConfigStore: ObservableObject {
                 // fields are ignored on load and would be dropped by
                 // the next save. Downgrade before saving again if the
                 // newer data matters.
-                Log.config.error("config.json was written by a newer OpenMount (version \(decoded.version)); unknown fields are ignored and would be dropped on save.")
+                Log.config.error("config.json was written by a newer \(Brand.appName) (version \(decoded.version)); unknown fields are ignored and would be dropped on save.")
             }
             drives = decoded.drives
             settings = decoded.settings
         } catch {
-            Log.config.error("Failed to load config.json: \(error.localizedDescription, privacy: .public)")
+            loadFailed = true
+            // Move the corrupt file aside so the next persist doesn't
+            // silently destroy the user's drive list.
+            let backup = fileURL.appendingPathExtension("corrupt")
+            try? FileManager.default.moveItem(at: fileURL, to: backup)
+            Log.config.error("config.json was corrupt (\(error.localizedDescription, privacy: .public)); moved to \(backup.lastPathComponent, privacy: .public). The drive list was NOT loaded.")
         }
     }
 
+    /// Acknowledges a load failure and unblocks persist.
+    func acknowledgeLoadFailure() {
+        loadFailed = false
+    }
+
     private func persist() {
+        // Never overwrite a file that failed to load: the in-memory
+        // state is incomplete and saving would destroy the user's data.
+        guard !loadFailed else { return }
         let payload = Persisted(drives: drives, settings: settings)
         do {
             let encoder = JSONEncoder()
