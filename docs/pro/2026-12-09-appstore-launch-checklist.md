@@ -1,89 +1,108 @@
-# The App Store Launch Checklist
+# Pro release checklist
 
-**Status**: Planning (execute after Apple Developer Program enrollment)
-**Prerequisite**: $99/year enrollment, Developer ID certificate, the
-FSKit entitlement, the Pro build modules (offline sync, encryption
-wizard)
+Status: planning. A Pro release happens only after the Apple Developer
+Program enrollment and after the platform spikes in the blueprint pass.
+The rules behind each item are in
+[2026-12-09-development-order.md](2026-12-09-development-order.md).
 
-## Pre-launch (before submitting to the App Store)
+## A. Prerequisites
 
-### Apple Developer Program
-- [ ] Enroll at developer.apple.com ($99, Individual first)
-- [ ] Generate the Apple Development certificate
-- [ ] Generate the Developer ID Application certificate
-- [ ] Export the .p12 + password (store in sops vault)
-- [ ] Create the App Store Connect entry for "OpenMount"
-- [ ] Generate the App Store API keys for notarytool (notarization)
+- [ ] `pro` is synced with a released OSS tag (development order, rule R7)
+- [ ] Spikes A and B passed and their findings are written down
+- [ ] Apple Developer Program enrollment (a personal account first)
+- [ ] Certificates and profiles:
+      "3rd Party Mac Developer Application" and a "Mac App Distribution"
+      profile for the App Store build; "Developer ID Application" for the
+      direct build
+- [ ] App Store Connect app record, with the bundle identifier registered
+- [ ] First-party OAuth clients registered: Google, Microsoft, Dropbox
+- [ ] Google brand verification and restricted-scope verification
+- [ ] A pinned rclone version, built or downloaded, with a SHA256 check
+- [ ] An app icon (none exists today)
 
-### Code signing secrets (the 5 secrets in release.yml)
-- [ ] MACOS_CERTIFICATE_P12 (base64 of the .p12)
-- [ ] MACOS_CERTIFICATE_PASSWORD
-- [ ] AC_API_KEY_ID (App Store Connect API key)
-- [ ] AC_API_KEY_ISSUER (issuer ID)
-- [ ] AC_API_KEY_CONTENT (base64 of the .p8)
+## B. Legal, every release
 
-### FSKit entitlement
-- [ ] Verify the fskit.fsmodule entitlement is grantable (it's
-      available to all paid Developer Program members)
-- [ ] Create the provisioning profile that includes it
-- [ ] Re-sign the appex with the Developer ID + the profile
-- [ ] Verify the mount works: `mount -F -t openmount /src /dst`
+- [ ] `LICENSE` ships in the bundle, with the "OpenMount contributors"
+      line intact
+- [ ] Acknowledgements in Settings/About carry the rclone notice
+      (Nick Craig-Wood, MIT)
+- [ ] Third-party notices generated from the rclone module graph ship in
+      Acknowledgements
+- [ ] No Pro build downloads, installs or bundles FUSE-T
+- [ ] No secrets in the repository: signing material, profiles and OAuth
+      clients are CI secrets only
+- [ ] No sponsor, donation or paid-session links in the App Store build
+- [ ] Privacy policy URL set in App Store Connect and reachable inside
+      the app; privacy labels answered
 
-### Pro features (build before submitting)
-- [ ] OfflineSyncEngine.swift (the smart-sync feature)
-- [ ] EncryptionWizard.swift (the one-click crypt setup)
-- [ ] LicenseManager.swift (App Store receipt check)
-- [ ] ProUpgradeView.swift (the "upgrade" UI — but remember: the
-      free version has no limits; Pro is additive only)
-- [ ] Tests for all of the above (100% coverage gate applies)
+## C. App Store build
 
-### App Store metadata
-- [ ] App name: "OpenMount"
-- [ ] Subtitle: "Mount Google Drive, S3, OneDrive as local disks"
-- [ ] Price: $14.99 (one-time)
-- [ ] Category: Developer Tools
-- [ ] Description: [see docs/superpowers/specs/2026-12-09-quadbyte-pro-blueprint.md]
-- [ ] Screenshots: 3-5 (menu bar, Finder, settings, comparison table)
-- [ ] Privacy policy URL
-- [ ] Support URL: github.com/sulthonzh/openmount/issues
+Sandbox and packaging:
 
-### App Store review preparation
-- [ ] The app must mount at least one cloud service in the review
-      environment (Google Drive OAuth works)
-- [ ] The reviewer needs a test account OR the free tier must be
-      fully functional without sign-in (it is: S3/SFTP work without
-      OAuth)
-- [ ] The encryption wizard must work end-to-end
-- [ ] The offline sync must work with the network disabled
-- [ ] The FSKit engine must mount in the sandboxed review environment
+- [ ] App Sandbox on. Entitlements: sandbox, network client, network
+      server. An App Group only if a spike shows it is needed
+- [ ] rclone bundled, signed with exactly two entitlements
+      (`com.apple.security.app-sandbox` and
+      `com.apple.security.inherit`), placed in `Contents/MacOS` as in
+      Apple's guide unless a spike proves another location
+- [ ] `otool -L` on the bundled rclone shows only system libraries
+- [ ] Packaged with the Xcode toolchain and uploaded with Transporter or
+      `altool`
+- [ ] Nothing is installed outside the app bundle. No copy to
+      `/Library/Filesystems`
 
-## Launch day
+Privileged operations, all removed (guideline 2.4.5(v)):
 
-- [ ] Submit for review (expect 1-7 days for first submission)
-- [ ] While waiting: publish the "Show HN" post
-- [ ] Post to r/macapps, r/selfhosted, rclone forum
-- [ ] Tweet/announce on social channels
-- [ ] Email the sponsor list (they get early access)
+- [ ] No `mount_nfs`. The mount goes through NetFS
+- [ ] No write to `/etc/hosts`
+- [ ] No mount point creation under `/Volumes`
+- [ ] No `osascript` with administrator privileges, no `installer`
 
-## Post-launch
+Processes and credentials:
 
-- [ ] Set up the App Store auto-updates pipeline
-- [ ] Monitor: crash logs, App Store reviews, GitHub issues
-- [ ] First update within 2 weeks (shows the app is maintained)
-- [ ] Consider a Product Hunt launch (free tier is the hook)
+- [ ] No process continues after quit without the user's consent
+      (guideline 2.4.5(iii))
+- [ ] RC is authenticated or on a unix socket. Never `--rc-no-auth`
+- [ ] Sign-in works from inside the sandbox
 
-## The direct sales channel (parallel to App Store)
+Store rules:
 
-- [ ] Set up Paddle or Lemon Squeezy account (they handle VAT)
-- [ ] Create the product page: $19, one-time, license key
-- [ ] Wire the license key generation script (the private tool)
-- [ ] The flow: customer pays → Paddle webhook → generate key →
-      email the key → customer enters it in Settings
+- [ ] No license check, license key or paywall at launch
+      (guidelines 2.4.5(vi) and 3.1.1)
+- [ ] No link to the direct edition or to another way to pay
+- [ ] Updates come only through the App Store
 
-## The website (when the domain is ready)
+FSKit:
 
-- [ ] Register openmount.dev (or .app, or openmount.quadbyte.com)
-- [ ] Landing page: the comparison table + screenshots
-- [ ] Download page: brew, GitHub, App Store
-- [ ] Pro page: $14.99 App Store / $19 direct
-- [ ] Blog: the engineering stories (storm fix, test coverage)
+- [ ] The module is an app extension inside the bundle
+- [ ] The app is fully usable with the FSKit engine switched off
+- [ ] Review notes explain the System Settings toggle, under
+      General > Login Items & Extensions > File System Extensions
+- [ ] Tested on macOS 26 and on the current shipping macOS
+
+Verification:
+
+- [ ] Fresh launch, no drive added: no outbound network traffic
+- [ ] Console shows no sandbox denials through mount, unmount, sign-in,
+      cache and logs
+- [ ] The full test suite and the end-to-end harness pass
+- [ ] A reviewer can mount something without an account (a demo remote or
+      a test account in the review notes)
+
+## D. Direct build
+
+- [ ] Signed with Developer ID and the hardened runtime; notarized and
+      stapled
+- [ ] License key verification, for this build only
+- [ ] The FUSE engine detects an existing installation and never installs
+      FUSE-T
+- [ ] Released as a zip with a SHA256 sidecar
+
+## E. Listing and launch
+
+- [ ] Name "OpenMount". One-time price. Screenshots. Support URL.
+      In-app privacy policy linked from Settings/About
+- [ ] The text says "one-time purchase". It never says "lifetime"
+- [ ] OSS release published first
+- [ ] After launch: monitor crash logs and reviews; ship a first update
+      within two weeks
