@@ -34,15 +34,23 @@
   or <a href="https://github.com/sulthonzh/openmount/releases/latest">download from GitHub Releases</a>
 </p>
 
+> **Manual download note:** the binary is ad-hoc signed (this project
+> never enrolls in the Apple Developer Program). On first launch use
+> System Settings > Privacy & Security > "Open Anyway", or clear the
+> quarantine flag once: `xattr -d com.apple.quarantine OpenMount.app`.
+> The brew install needs no such step - the cask clears quarantine at
+> install time with a disclosure (sha256-pinned, built by public CI).
+
 
 ## Why OpenMount
 
 - **Free and unlimited.** No drive limits, no feature gates, no trial.
   Every feature works. Free forever.
-- **5 wizard providers, 40+ services** (Google Drive, OneDrive,
+- **5 wizard providers, 30+ services** (Google Drive, OneDrive,
   Dropbox, S3-compatible covering 30+ services including AWS, Cloudflare
-  R2, and Wasabi, plus SFTP for any SSH server). 56 more rclone
-  backends work via manual rclone.conf configuration
+  R2, and Wasabi, plus SFTP for any SSH server). rclone itself
+  supports 56 other backends; the OpenMount wizard does not set
+  them up
 - **Multiple accounts per provider** - two Google Drives on one Mac
 - **Safe unmount** - waits for rclone's upload queue to drain before
   touching the volume, with the pending count visible and the wait
@@ -62,14 +70,14 @@
 |---|---|---|---|---|
 | Price | **Free** | $49 + paid upgrades | Free (limited) | $29-74 |
 | Drives | **Unlimited** | Unlimited | ✓ | Limited |
-| Providers | **5 wizard (30+ services via S3) + 56 via rclone.conf** | ~12 | ~15 | ~12 |
+| Providers | **5 wizard (30+ services via S3); 56 more in rclone itself** | ~12 | ~15 | ~12 |
 | Multi-account per provider | **✓** | ✗ | ✗ | ✗ |
 | Safe unmount w/ upload drain | **✓ visible + bounded** | - | - | - |
 | Mounts survive app restart | **✓ with full control** | ✗ | ✗ | ✗ |
 | Open source | **✓ MIT** | ✗ | ✗ | ✗ |
 | Test coverage | **100% line coverage, CI-gated** | ? | ? | ? |
 | Offline sync | No | ✓ | ✓ | ✓ |
-| Local-disk engine | No | ✗ | ✗ | ✗ |
+| Local-disk volumes | **Opt-in via FUSE** | ✗ | ✓ | ✓ |
 | macOS | ✓ | ✓ | ✓ | ✓ |
 | Windows | No | ✓ | ✓ | ✓ |
 | Kext required | **No** | No | No | Optional |
@@ -144,16 +152,19 @@ Contributions merge with authorship preserved - see
 ## Security
 
 - Credentials never appear on process command lines (command lines
-  are world-readable via `ps`); they pass through environment
-  variables, and the rclone config lives at
+  are world-readable via `ps`). Remote configuration and credential
+  writes go through rclone's authenticated loopback RC API, and the
+  rclone config lives at
   `~/Library/Application Support/OpenMount/rclone.conf` with mode 600.
-- No telemetry. The only outbound traffic is rclone downloads, one
+- No telemetry. The only outbound traffic is rclone downloads (and
+  the optional FUSE-T release lookup if you choose that engine), one
   provider identity lookup after sign-in, and rclone's own OAuth.
 - Mounting prompts for your administrator password to create each
-  drive's folder under /Volumes and once for the /etc/hosts alias
-  (declining the latter falls back to `localhost` mounting).
+  drive's folder under /Volumes, once for the /etc/hosts alias
+  (declining falls back to `localhost` mounting), and for the FUSE-T
+  installer if you choose that engine.
 - Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
-  The full posture is in [docs/security-review.md](docs/security-review.md).
+  The review history is in [docs/security-review.md](docs/security-review.md).
 
 ## Build from source
 

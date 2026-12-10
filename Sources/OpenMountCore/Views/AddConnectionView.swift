@@ -1125,9 +1125,12 @@ struct AddConnectionView: View {
             "filename_encryption": state.cryptFilenameEncryption.rawValue,
             "directory_name_encryption": state.cryptDirectoryNames ? "true" : "false",
         ]
-        cryptParameters["password"] = try await rclone.obscure(state.cryptPassword)
+        // Plaintext over the authenticated RC write: config/create with
+        // obscure: true encodes on rclone's side, so the secret never
+        // touches argv (world-readable via ps).
+        cryptParameters["password"] = state.cryptPassword
         if state.cryptUseSalt, !state.cryptSalt.isEmpty {
-            cryptParameters["password2"] = try await rclone.obscure(state.cryptSalt)
+            cryptParameters["password2"] = state.cryptSalt
         }
         // Always delete-then-create: the section may exist from an
         // earlier Test Connection with STALE parameters (reviewer

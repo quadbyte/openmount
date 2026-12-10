@@ -203,7 +203,7 @@ struct MountManagerTests {
             #"  *" config dump"*)"#,
             #"    echo '{"\#(remote)":{"type":"drive"}}'"#,
             "    ;;",
-            #"  *" config create"*|*" config update"*|*" config delete"*|*" obscure"*)"#,
+            #"  *" config delete"*)"#,
             "    exit 0",
             "    ;;",
             #"  *" config userinfo"*)"#,

@@ -1,5 +1,13 @@
 # Security and correctness review
 
+> **Addendum 2026-12-10:** the privileged-operation inventory is
+> three, not two: mount-point creation under /Volumes, the /etc/hosts
+> alias, and the optional FUSE-T installer. Credential and remote
+> configuration writes go through rclone's authenticated loopback RC
+> API - secrets never appear in argv; see README.md (Security). The
+> text below predates these changes and is kept as review history.
+
+
 OpenMount mounts cloud storage as real filesystem volumes and handles
 credentials, subprocesses, and privileged operations, so the implementation
 was put through an independent, read-only adversarial code review before

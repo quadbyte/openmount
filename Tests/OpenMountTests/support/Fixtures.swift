@@ -27,20 +27,44 @@ struct Fixtures {
 
     var configStore: URL { root }
 
-    /// Routes configuration requests through the existing fake rclone scripts.
-    /// Only synthetic test values are passed as arguments here.
+    /// Emulates rclone's RC configuration path: the request payload is
+    /// recorded as one JSON line in config-requests.log (what the real
+    /// writer POSTs to the authenticated rcd endpoint), and the ONLY
+    /// rclone invocation is the realistic rcd spawn. Parameters never
+    /// touch argv - the property the production RC write guarantees.
     @MainActor
     func writeFakeConfiguration(_ binary: URL, _ config: URL, _ request: RcloneConfigRequest) async throws {
-        var arguments = ["--config", config.path, "config", request.type == nil ? "update" : "create", request.name]
-        if let type = request.type { arguments.append(type) }
-        arguments.append("--non-interactive")
-        if request.opt.obscure { arguments.append("--obscure") }
-        for (key, value) in request.parameters.sorted(by: { $0.key < $1.key }) {
-            arguments.append(contentsOf: [key, value])
-        }
-        let result = try await Shell.run(binary, arguments, timeout: 30)
+        let log = root.appendingPathComponent("config-requests.log")
+        let line = (try? JSONEncoder().encode(request)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        let existing = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        try? (existing + line + "\n").write(to: log, atomically: true, encoding: .utf8)
+        let result = try await Shell.run(binary, ["--config", config.path, "rcd", "--rc-addr", "127.0.0.1:0"], timeout: 30)
         guard result.succeeded else {
             throw RcloneError.configWriteFailed(remote: request.name, output: result.stderr)
+        }
+    }
+
+    /// Decoded view of one recorded RC configuration request: the test
+    /// mirror of RcloneConfigRequest's JSON wire shape.
+    struct RecordedConfigRequest: Decodable {
+        struct Options: Decodable {
+            let obscure: Bool
+            let nonInteractive: Bool
+            let noOutput: Bool
+        }
+        let name: String
+        let type: String?
+        let parameters: [String: String]
+        let opt: Options
+    }
+
+    /// Recorded RC configuration requests (one JSON line per write).
+    func configRequests() -> [RecordedConfigRequest] {
+        let log = root.appendingPathComponent("config-requests.log")
+        guard let data = try? Data(contentsOf: log),
+              let text = String(data: data, encoding: .utf8) else { return [] }
+        return text.split(separator: "\n").compactMap { line in
+            try? JSONDecoder().decode(RecordedConfigRequest.self, from: Data(line.utf8))
         }
     }
 

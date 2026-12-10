@@ -113,7 +113,6 @@ protocol RcloneManaging: ObservableObject, AnyObject {
     func configDelete(name: String) async throws
     func configUpdate(name: String, parameters: [String: String]) async throws
     func testConnection(remote: String) async throws
-    func obscure(_ secret: String) async throws -> String
 }
 
 // MARK: - Conformances (the compile-enforced mirror)

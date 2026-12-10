@@ -217,8 +217,13 @@ struct MountManagerReauthTests {
         }
         let calls = fx.rcloneCalls()
         #expect(calls.contains { $0.contains("authorize drive") })
-        #expect(calls.contains { $0.contains("config update omremote") })
         #expect(calls.contains { $0.contains("config userinfo") })
+        // The fresh token rides the RC request payload, never argv.
+        let update = fx.configRequests().first
+        #expect(update?.name == "omremote")
+        #expect(update?.type == nil)
+        #expect(update?.parameters["token"] == #"{"access_token":"tok-123","token_type":"bearer"}"#)
+        #expect(!calls.contains { $0.contains("tok-123") })
 
 
 
@@ -251,8 +256,9 @@ struct MountManagerReauthTests {
 
         let mounted = await waitFor(10) { manager.phase(for: drive.id) == .mounted }
         #expect(mounted)
-        let update = fx.rcloneCalls().first { $0.contains("config update") }
-        #expect(update?.contains("token") == true)
+        let update = fx.configRequests().first
+        #expect(update?.name == "omremote")
+        #expect(update?.parameters["token"] == #"{"oops":"no token here"}"#)
 
 
 
@@ -276,9 +282,10 @@ struct MountManagerReauthTests {
 
         let mounted = await waitFor(10) { manager.phase(for: drive.id) == .mounted }
         #expect(mounted)
-        let create = fx.rcloneCalls().first { $0.contains("config create") }
-        #expect(create?.contains("config create omremote drive") == true)
-        #expect(create?.contains("token") == true)
+        let create = fx.configRequests().first
+        #expect(create?.name == "omremote")
+        #expect(create?.type == "drive")
+        #expect(create?.parameters["token"] == #"{"access_token":"tok-123","token_type":"bearer"}"#)
 
         await manager.unmount(drive)
     }
@@ -355,7 +362,7 @@ struct MountManagerReauthTests {
         // Cancelled flows leave the drive exactly where it was.
         #expect(manager.phase(for: drive.id) == .unmounted)
         #expect(fx.rcloneCalls().contains { $0.contains("authorize drive") })
-        #expect(!fx.rcloneCalls().contains { $0.contains("config update") })
+        #expect(fx.configRequests().isEmpty)
     }
 
 
@@ -384,9 +391,10 @@ struct MountManagerReauthTests {
             }
         }
         #expect(mounted)
-        let update = fx.rcloneCalls().first { $0.contains("config update") }
-        #expect(update?.contains("drive_id") == true)
-        #expect(update?.contains("drive_type") == true)
+        let update = fx.configRequests().first
+        #expect(update?.name == "omremote")
+        #expect(update?.parameters["drive_id"] == "b!graph-drive")
+        #expect(update?.parameters["drive_type"] == "personal")
 
         await manager.unmount(drive)
     }
