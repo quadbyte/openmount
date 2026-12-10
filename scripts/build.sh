@@ -37,6 +37,7 @@ SOURCES=(
     Sources/OpenMountCore/Services/LoginItemManager.swift
     Sources/OpenMountCore/MenuBarController.swift
     Sources/OpenMountCore/Views/Components.swift
+    Sources/OpenMountCore/Views/UIStrings.swift
     Sources/OpenMountCore/Views/MenuBarView.swift
     Sources/OpenMountCore/Views/AddConnectionView.swift
     Sources/OpenMountCore/Views/OnboardingView.swift
