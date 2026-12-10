@@ -319,3 +319,13 @@ enum ViewProbe {
         }
     }
 }
+
+// MARK: - Catalog constants in assertions
+
+extension LocalizedStringKey {
+    /// The text a rendered `Text(self)` shows, formatted exactly as
+    /// ViewProbe formats it. Tests compare probe output against a
+    /// catalog constant (`UIStrings.back.displayString`) instead of
+    /// re-typing its copy, so a fork's rebrand cannot break the suite.
+    var displayString: String { ViewProbe.textString(Text(self)) }
+}
