@@ -2,8 +2,8 @@
 
 **Your cloud drives, mounted on your Mac. Reliable.**
 
-OpenMount mounts Google Drive, OneDrive, Dropbox, S3, and 70+ cloud
-services as native volumes on macOS. Built on rclone - the most
+OpenMount mounts Google Drive, OneDrive, Dropbox, S3, and SFTP as
+native volumes under /Volumes. Built on rclone - the most
 battle-tested cloud engine that exists - with an operations layer
 that actually manages mounts like infrastructure.
 
@@ -26,8 +26,10 @@ Or [download from GitHub Releases](https://github.com/sulthonzh/openmount/releas
 
 - **Free and unlimited.** No drive limits, no feature gates, no trial.
   Every feature works. Free forever.
-- **70+ cloud providers** (anything rclone supports: Google Drive,
-  OneDrive, Dropbox, S3, Backblaze, SFTP, WebDAV, and many more)
+- **5 wizard providers, 40+ services** (Google Drive, OneDrive,
+  Dropbox, S3-compatible covering 37 services including AWS, Cloudflare
+  R2, and Wasabi, plus SFTP for any SSH server). 60+ more rclone
+  backends work via manual rclone.conf configuration
 - **Multiple accounts per provider** - two Google Drives on one Mac
 - **Safe unmount** - waits for rclone's upload queue to drain before
   touching the volume, with the pending count visible and the wait
@@ -47,7 +49,7 @@ Or [download from GitHub Releases](https://github.com/sulthonzh/openmount/releas
 |---|---|---|---|---|
 | Price | **Free** | $49 + paid upgrades | Free (limited) | $29-74 |
 | Drives | **Unlimited** | Unlimited | Limited | Limited |
-| Providers | **70+** | ~12 | ~15 | ~12 |
+| Providers | **5 wizard (40+ services via S3) + 60 via rclone.conf** | ~12 | ~15 | ~12 |
 | Multi-account per provider | **✓** | ✗ | ✗ | ✗ |
 | Safe unmount w/ upload drain | **✓ visible + bounded** | - | - | - |
 | Mounts survive app restart | **✓ with full control** | ✗ | ✗ | ✗ |
