@@ -43,7 +43,9 @@ folder-refresh action shipped in #15):
   upload counts; a tools view lists queued files, retry state, and
   failure reasons, with the drain-before-eject check
 - 🔜 (optional) Batch upload comparison - spot missing files and
-  size mismatches between a local and a remote folder
+  size mismatches between a local and a remote folder. The interim
+  path works today: `rclone check <local> <mounted> --combined -`
+  (see the README FAQ)
 - 🔜 Finder "Refresh with OpenMount" context menu - the app-side
   observer (distributed notifications) is in place; the sandboxed
   FinderSync extension that posts the requests is the remaining piece

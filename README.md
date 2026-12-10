@@ -166,6 +166,32 @@ Contributions merge with authorship preserved - see
 - Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
   The review history is in [docs/security-review.md](docs/security-review.md).
 
+## FAQ
+
+**Can I compare a local folder against a mounted drive to find missing
+files?** Yes, with rclone itself while the drive is mounted:
+
+```bash
+rclone check /path/to/local/folder /Volumes/<drive-name> --combined -
+```
+
+This lists files that differ, are only local, or are only remote, by
+size and modification time. A compare-and-backfill UI (issue #10
+item 5) is on the roadmap as an optional follow-up; the command line
+covers the need today.
+
+**A provider I use is not in the wizard.** The wizard offers the five
+most common providers; every other rclone backend (56 more) works by
+editing `rclone.conf` directly - see
+[docs/provider-support-matrix.md](docs/provider-support-matrix.md)
+for the full, evidence-based list.
+
+**Gatekeeper says the download cannot be checked.** The binary is
+ad-hoc signed (this project never enrolls in the Apple Developer
+Program). Allow it under System Settings, Privacy and Security, Open
+Anyway - or install via Homebrew, where the cask clears the
+quarantine attribute for you.
+
 ## Build from source
 
 ```bash

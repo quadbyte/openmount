@@ -142,25 +142,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { note in
-            guard let window = note.object as? NSWindow,
-                  Self.utilityWindowTitles.contains(window.title) else { return }
-            // Follow the active Space (multi-display with separate
-            // Spaces): without this the window stays on the Space it was
-            // restored to. Applied on EVERY open - openWindow on an
-            // existing window otherwise leaves it wherever it was (the
-            // "click + and nothing appears" bug).
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-            // Bring it to the user: if the window is not visible on the
-            // screen under the mouse (off-screen or on the other
-            // display), move it there. Visible-on-this-screen = the
-            // user's own placement is respected.
-            let mouse = NSEvent.mouseLocation
-            if let mouseScreen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
-               !window.frame.intersects(mouseScreen.visibleFrame) {
-                Self.centerOnScreen(window, mouseScreen)
+            // The observer delivers on queue: .main (guaranteed above);
+            // assumeIsolated matches that runtime guarantee to the type
+            // checker so the Sendable closure can touch MainActor state.
+            MainActor.assumeIsolated {
+                guard let window = note.object as? NSWindow,
+                      Self.utilityWindowTitles.contains(window.title) else { return }
+                // Follow the active Space (multi-display with separate
+                // Spaces): without this the window stays on the Space it
+                // was restored to. Applied on EVERY open - openWindow on
+                // an existing window otherwise leaves it wherever it was
+                // (the "click + and nothing appears" bug).
+                window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+                // Bring it to the user: if the window is not visible on
+                // the screen under the mouse (off-screen or on the other
+                // display), move it there. Visible-on-this-screen = the
+                // user's own placement is respected.
+                let mouse = NSEvent.mouseLocation
+                if let mouseScreen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
+                   !window.frame.intersects(mouseScreen.visibleFrame) {
+                    Self.centerOnScreen(window, mouseScreen)
+                }
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
             }
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
         }
         let model = AppModel.shared
         let host = NSHostingController(rootView: MenuBarView(
