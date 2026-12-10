@@ -856,19 +856,19 @@ struct MountManagerTests {
         let port = 47911
         defer { URLProtocolStub.removeResponse(for: "http://127.0.0.1:\(port)/vfs/stats") }
         let volumePath = "/Volumes/OmTestAdopted"
+        var drive = makeDrive(fx, name: "Adopted")
+        drive.mountPath = volumePath
         let (manager, _, store) = makeHarness(
             fx,
             mountPath: volumePath,
             extraScripts: [
                 "mount": mountTableScript(root: fx.root, entries: [("mounted-flag", volumePath)]),
                 "pgrep": pgrepScript(lines: [
-                    "4000012 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(volumePath) --volname Adopted",
+                    "4000012 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(volumePath) --volname Adopted --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
                 ]),
             ],
             rcClientFactory: stubbedFactory
         )
-        var drive = makeDrive(fx, name: "Adopted")
-        drive.mountPath = volumePath
         store.upsert(drive)
         writeFlag(fx, "mounted-flag")
         prepareAdoptionKit(fx, drive: drive, port: port)
@@ -1027,7 +1027,7 @@ struct MountManagerTests {
             mountPath: drive.mountPath,
             extraScripts: [
                 "pgrep": pgrepScript(lines: [
-                    "4000007 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Orphan",
+                    "4000007 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Orphan --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
                 ]),
             ]
         )
@@ -1090,8 +1090,8 @@ struct MountManagerTests {
             extraScripts: [
                 "mount": mountTableScript(root: fx.root, entries: [("mounted-flag", normalized(drive.mountPath))]),
                 "pgrep": pgrepScript(lines: [
-                    "4000001 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Test Drive",
-                    "4000002 \(fx.root.path)/fake-bin/rclone --config /elsewhere/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Test Drive",
+                    "4000001 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Test Drive --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
+                    "4000002 \(fx.root.path)/fake-bin/rclone --config /elsewhere/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Test Drive --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
                 ]),
             ],
             rcClientFactory: stubbedFactory

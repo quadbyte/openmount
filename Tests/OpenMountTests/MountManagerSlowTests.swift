@@ -322,7 +322,7 @@ struct MountManagerSlowTests {
             mountPath: drive.mountPath,
             extraScripts: [
                 "pgrep": pgrepScript(lines: [
-                    "\(helper.pid) \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Adopted Term",
+                    "\(helper.pid) \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Adopted Term --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
                 ]),
             ],
             rcClientFactory: { port, creds in
@@ -365,7 +365,7 @@ struct MountManagerSlowTests {
             mountPath: drive.mountPath,
             extraScripts: [
                 "pgrep": pgrepScript(lines: [
-                    "\(helper.pid) \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Adopted Kill",
+                    "\(helper.pid) \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Adopted Kill --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
                 ]),
             ],
             rcClientFactory: { port, creds in

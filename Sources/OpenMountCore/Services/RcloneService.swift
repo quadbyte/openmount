@@ -538,22 +538,26 @@ final class RcloneService: ObservableObject {
 
     /// Substring unique to this drive's rclone argv: the remote, the mount
     /// point, and the volname flag that always follows it. Used to adopt
-    /// orphaned processes after app relaunch without false positives on
-    /// drive names that are prefixes of each other ("Drive" vs "Drive 2").
+    /// The per-drive process signature: every rclone argv carries
+    /// --log-file <dir>/<drive uuid>.log, so the uuid token uniquely
+    /// identifies one drive's process across BOTH argv shapes (the
+    /// current "serve nfs" form and the legacy "nfsmount" form).
+    /// Two drives sharing one remote and subfolder (a supported
+    /// setup) can never cross-match - the former KNOWN LIMITATION,
+    /// closed.
     nonisolated static func processSignature(drive: CloudDrive) -> String {
-        // KNOWN LIMITATION: two drives on the same remote + subfolder have
-        // identical signatures and can cross-match during reconciliation.
-        // The per-drive cache-dir disambiguates but requires updating all
-        // pgrep fakes in the test harness - deferred to a focused change.
-        "\(drive.mountedRemote) \(drive.mountPath) --volname"
+        "\(drive.id.uuidString).log"
     }
 
-    /// The rclone command-line signatures that identify this drive's
-    /// process: the current "serve nfs" shape plus the legacy
+    /// The rclone command-line fragments that identify this drive's
+    /// process; AND-matched in findRclonePids (a pgrep line must
+    /// contain every entry). The remote anchors the cloud backend;
+    /// the log-file token anchors THIS drive. The remote token
+    /// matches both the current "serve nfs" shape and the legacy
     /// "nfsmount" shape (drives mounted before the branded-server
     /// update keep running under it until their next remount).
     nonisolated static func processSignatures(drive: CloudDrive) -> [String] {
-        ["serve nfs \(drive.mountedRemote)", processSignature(drive: drive)]
+        [drive.mountedRemote, processSignature(drive: drive)]
     }
 
     // MARK: Mount lifecycle primitives
@@ -837,10 +841,10 @@ final class RcloneService: ObservableObject {
     }
 
     /// Finds rclone processes belonging to a drive (used to adopt orphans
-    /// after app relaunch). Matching is anchored on the drive's argv
-    /// signature (remote + mount point + the --volname flag that follows)
-    /// plus our config path, so prefix-named drives ("Drive" vs
-    /// "Drive 2") never cross-match.
+    /// after app relaunch). Matching requires the line to contain EVERY
+    /// signature for the drive: the remote and the drive's unique log
+    /// file token (the --log-file argv fragment). Two drives sharing
+    /// one remote therefore match only their own process.
     func findRclonePids(drive: CloudDrive) async -> [Int32] {
         let signatures = Self.processSignatures(drive: drive)
         let configPath = configURL.path
@@ -852,7 +856,7 @@ final class RcloneService: ObservableObject {
             let line = String(rawLine)
             guard let separator = line.firstIndex(of: " "),
                   let pid = Int32(line[..<separator]) else { continue }
-            if line.contains(configPath) && signatures.contains(where: line.contains) {
+            if line.contains(configPath) && signatures.allSatisfy(line.contains) {
                 pids.append(pid)
             }
         }

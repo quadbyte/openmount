@@ -100,6 +100,8 @@ struct RCCredentialStoreTests {
         #expect(pidBefore != nil)
         try String(pidBefore ?? 0).write(
             to: fx.root.appendingPathComponent("adopted-pid"), atomically: true, encoding: .utf8)
+        try drive.id.uuidString.write(
+            to: fx.root.appendingPathComponent("adopted-token"), atomically: true, encoding: .utf8)
 
         manager.debugResetRuntimes()
         await manager.reconcileAtLaunch()
@@ -137,6 +139,8 @@ struct RCCredentialStoreTests {
         #expect(pidBefore != nil)
         try String(pidBefore ?? 0).write(
             to: fx.root.appendingPathComponent("adopted-pid"), atomically: true, encoding: .utf8)
+        try drive.id.uuidString.write(
+            to: fx.root.appendingPathComponent("adopted-token"), atomically: true, encoding: .utf8)
 
         manager.debugResetRuntimes()
         await manager.reconcileAtLaunch()
@@ -181,6 +185,8 @@ struct RCCredentialStoreTests {
         #expect(pidBefore != nil)
         try String(pidBefore ?? 0).write(
             to: fx.root.appendingPathComponent("adopted-pid"), atomically: true, encoding: .utf8)
+        try drive.id.uuidString.write(
+            to: fx.root.appendingPathComponent("adopted-token"), atomically: true, encoding: .utf8)
 
         manager.debugResetRuntimes()
         await manager.reconcileAtLaunch()
@@ -285,13 +291,15 @@ struct RCCredentialStoreTests {
     }
 
     /// pgrep fake: reports the pid recorded in the pid file (the test
-    /// writes it after mount) with the full rclone signature.
+    /// writes it after mount) with the full rclone signature, including
+    /// the per-drive log-file token (read from the token file at runtime).
     private func pgrepScript(root: URL, configPath: String, mountPath: String) -> String {
         let lines = [
             "#!/bin/bash",
             #"pid=$(cat "\#(root.path)/adopted-pid" 2>/dev/null)"#,
-            #"if [ -n "$pid" ]; then"#,
-            #"  echo "$pid \#(root.path)/fake-bin/rclone --config \#(configPath) nfsmount omremote: \#(mountPath) --volname Adopted""#,
+            #"token=$(cat "\#(root.path)/adopted-token" 2>/dev/null)"#,
+            #"if [ -n "$pid" ] && [ -n "$token" ]; then"#,
+            #"  echo "$pid \#(root.path)/fake-bin/rclone --config \#(configPath) nfsmount omremote: \#(mountPath) --volname Adopted --log-file \#(root.path)/logs/$token.log""#,
             "fi",
             "exit 0",
         ]

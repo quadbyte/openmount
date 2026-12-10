@@ -164,8 +164,8 @@ struct CommandBuilderTests {
     }
 
     @Test func processSignatureDistinguishesDrivesSharingARemote() {
-        // Characterization: two drives on one account remote stay
-        // distinguishable through mount path + volname in the signature.
+        // Two drives on one account remote stay distinguishable through
+        // the per-drive log-file token (every argv carries --log-file).
         let a = CloudDrive(name: "Drive A", remoteName: "gdrive", provider: .googleDrive, mountPath: "/Volumes/Drive A")
         var b = CloudDrive(name: "Drive B", remoteName: "gdrive", provider: .googleDrive, mountPath: "/Volumes/Drive B")
         b.crypt = CryptSettings()
@@ -173,11 +173,11 @@ struct CommandBuilderTests {
 
         let signatureA = RcloneService.processSignature(drive: a)
         let signatureB = RcloneService.processSignature(drive: b)
-        #expect(signatureA == "gdrive: /Volumes/Drive A --volname")
-        #expect(signatureB == "gdrive_crypt-2: /Volumes/Drive B --volname")
+        #expect(signatureA == "\(a.id.uuidString).log")
+        #expect(signatureB == "\(b.id.uuidString).log")
         #expect(signatureA != signatureB)
 
-        let lineB = "/usr/local/bin/rclone nfsmount gdrive_crypt-2: /Volumes/Drive B --volname Drive B --vfs-cache-mode full"
+        let lineB = "/usr/local/bin/rclone nfsmount gdrive_crypt-2: /Volumes/Drive B --volname Drive B --log-file /logs/\(b.id.uuidString).log --vfs-cache-mode full"
         #expect(lineB.contains(signatureB))
         #expect(!lineB.contains(signatureA))
     }
@@ -226,18 +226,18 @@ struct CommandBuilderTests {
     @Test func processSignatureDistinguishesPrefixNamedDrives() {
         let base = CloudDrive(name: "Drive", remoteName: "drive", provider: .s3, mountPath: "/Volumes/Drive")
         let signatureBase = RcloneService.processSignature(drive: base)
-        #expect(signatureBase == "drive: /Volumes/Drive --volname")
+        #expect(signatureBase == "\(base.id.uuidString).log")
 
         let extended = CloudDrive(name: "Drive 2", remoteName: "drive-2", provider: .s3, mountPath: "/Volumes/Drive 2")
         let signatureExtended = RcloneService.processSignature(drive: extended)
-        #expect(signatureExtended == "drive-2: /Volumes/Drive 2 --volname")
+        #expect(signatureExtended == "\(extended.id.uuidString).log")
 
         // The shorter drive's argv line must NOT contain the extended
-        // drive's signature and vice versa (prefix-name false positives).
-        let baseArgvLine = "/usr/local/bin/rclone nfsmount drive: /Volumes/Drive --volname Drive --vfs-cache-mode full"
+        // drive's signature and vice versa (uuid tokens are unique).
+        let baseArgvLine = "/usr/local/bin/rclone nfsmount drive: /Volumes/Drive --volname Drive --log-file /logs/\(base.id.uuidString).log --vfs-cache-mode full"
         #expect(baseArgvLine.contains(signatureBase))
         #expect(!baseArgvLine.contains(signatureExtended))
-        let extendedArgvLine = "/usr/local/bin/rclone nfsmount drive-2: /Volumes/Drive 2 --volname Drive 2 --vfs-cache-mode full"
+        let extendedArgvLine = "/usr/local/bin/rclone nfsmount drive-2: /Volumes/Drive 2 --volname Drive 2 --log-file /logs/\(extended.id.uuidString).log --vfs-cache-mode full"
         #expect(extendedArgvLine.contains(signatureExtended))
         #expect(!extendedArgvLine.contains(signatureBase))
     }
