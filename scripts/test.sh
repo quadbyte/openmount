@@ -180,4 +180,6 @@ scripts/check-coverage.sh "$OUT/coverage.lcov"
 # from the UIStrings catalog, every catalog entry has a consumer, and
 # view tests compare against catalog constants - so a fork rebrands
 # copy in one file without editing view logic or breaking the suite.
+# The self-test first: a gate rule that goes blind must fail loudly.
+python3 scripts/check-ui-strings.py --self-test
 python3 scripts/check-ui-strings.py --quiet
