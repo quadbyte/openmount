@@ -23,6 +23,20 @@ import SwiftUI
 @Suite
 struct AddConnectionViewTests {
 
+    @Test func stepSequenceMatchesAllCases() {
+        #expect(WizardState.stepSequence == WizardState.Step.allCases)
+    }
+
+    @Test func uiStringsAreNonEmpty() {
+        #expect(!UIStrings.mounted.isEmpty)
+        #expect(!UIStrings.unmounted.isEmpty)
+        #expect(!UIStrings.addConnection.isEmpty)
+        #expect(!UIStrings.connectionFailed.isEmpty)
+        #expect(!UIStrings.accountMissing.isEmpty)
+        #expect(UIStrings.error("disk full") == "Error: disk full")
+    }
+
+
     // MARK: - Mirror helpers
 
     /// Generous default: the wizard's task continuations lag the tap by

@@ -6,6 +6,13 @@ import AppKit
 // MARK: - Wizard state
 
 struct WizardState {
+    /// The wizard's step sequence. A fork can reorder, filter, or
+    /// extend this list without editing the wizard's logic; the Step
+    /// enum stays stable for switch exhaustiveness.
+    static var stepSequence: [Step] {
+        Step.allCases
+    }
+
     enum Step: Int, CaseIterable {
         case provider = 0
         case account = 1
