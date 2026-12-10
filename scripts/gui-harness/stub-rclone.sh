@@ -27,9 +27,10 @@ EOF
   exit 0
 fi
 
-# D6: delay the remote creation so the cancel race window is testable.
-# rclone args: --config <path> config create <name> ...
-if [ "${3:-}" = "config" ] && [ "${4:-}" = "create" ] && [ -n "${STUB_CONFIG_DELAY:-}" ]; then
+# D6: delay the config write so the cancel race window is testable.
+# rclone args: --config <path> rcd --rc-addr ... (the RC writer spawns
+# the daemon; the write itself rides authenticated HTTP, never argv).
+if [ "${3:-}" = "rcd" ] && [ -n "${STUB_CONFIG_DELAY:-}" ]; then
   sleep "$STUB_CONFIG_DELAY"
 fi
 

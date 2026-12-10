@@ -559,7 +559,7 @@ struct RcloneServiceMoreTests {
         #!/bin/bash
         echo "$@" >> "\(fx.root.path)/rclone-calls.log"
         case "$*" in
-          *"config create"*|*"config delete"*|*"config update"*|*" rcd "*|*obscure*)
+          *"config delete"*|*" rcd "*)
             echo "write failed badly" >&2
             exit 1
             ;;

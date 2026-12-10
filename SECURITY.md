@@ -23,8 +23,9 @@ details publicly until a fix is released.
 - The privileged helpers (mount-point creation, the /etc/hosts alias,
   FUSE-T install)
 - The rclone subprocess argument surface (secrets must not appear in
-  argv; the current design passes them via environment variables and
-  the config file)
+  argv; the current design passes remote configuration and credential
+  writes through rclone's authenticated loopback RC API, and RC
+  server credentials via environment variables)
 - The loopback remote-control API on each mounted drive
 - Download integrity: the managed rclone installer and any release
   artifact verification

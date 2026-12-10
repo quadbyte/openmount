@@ -218,7 +218,7 @@ struct E2ERunner {
             // Interleave allocation with upserts exactly like the wizard:
             // each save allocates against the names taken so far.
             let cryptAName = store.uniqueCryptRemoteName(remoteName: "e2esrc2")
-            let passwordA = try await rclone.obscure("e2e-password-a")
+            let passwordA = "e2e-password-a"
             try await rclone.configCreate(name: cryptAName, type: "crypt", parameters: [
                 "remote": "e2esrc2:", "filename_encryption": "standard",
                 "directory_name_encryption": "true", "password": passwordA,
@@ -231,7 +231,7 @@ struct E2ERunner {
             store.upsert(driveA)
 
             let cryptBName = store.uniqueCryptRemoteName(remoteName: "e2esrc2")
-            let passwordB = try await rclone.obscure("e2e-password-b")
+            let passwordB = "e2e-password-b"
             try await rclone.configCreate(name: cryptBName, type: "crypt", parameters: [
                 "remote": "e2esrc2:", "filename_encryption": "standard",
                 "directory_name_encryption": "true", "password": passwordB,
@@ -280,7 +280,7 @@ struct E2ERunner {
             try fm.createDirectory(at: mountC, withIntermediateDirectories: true)
 
             let legacyOverlay = "e2esrc3_crypt"
-            let password = try await rclone.obscure("e2e-legacy-password")
+            let password = "e2e-legacy-password"
             try await rclone.configCreate(name: legacyOverlay, type: "crypt", parameters: [
                 "remote": "e2esrc3:", "filename_encryption": "standard",
                 "directory_name_encryption": "true", "password": password,
@@ -373,7 +373,7 @@ struct E2ERunner {
             // Crypt overlay over a subpath of a parent-pointing alias.
             try await rclone.configCreate(name: "e2esrc5", type: "alias", parameters: ["remote": sourceDir.path])
             let overlayName = "e2esrc5_crypt"
-            let password = try await rclone.obscure("e2e-sub-crypt")
+            let password = "e2e-sub-crypt"
             try await rclone.configCreate(name: overlayName, type: "crypt", parameters: [
                 "remote": "e2esrc5:sub", "filename_encryption": "off",
                 "directory_name_encryption": "false", "password": password,
@@ -420,10 +420,11 @@ struct E2ERunner {
             // D9 regression: the overlay section is REBUILT from live
             // parameters (test with password A, then B -> dump shows B).
             let rebuildOverlay = "e2esrc5_crypt"
-            // Pass RAW passwords with obscure:true (the app's own pattern
-            // passes pre-obscured values; rclone re-obscures either way,
-            // deterministically - so comparing the DUMP across rebuilds is
-            // the honest check that the parameters were replaced).
+            // Pass RAW passwords with obscure:true - the same pattern
+            // the wizard uses (PR #45): rclone encodes server-side over
+            // the authenticated RC transport, deterministically, so
+            // comparing the DUMP across rebuilds is the honest check
+            // that the parameters were replaced.
             try await rclone.configCreate(name: rebuildOverlay, type: "crypt", parameters: [
                 "remote": "e2esrc5:sub", "filename_encryption": "off",
                 "directory_name_encryption": "false", "password": "rebuild-raw-A",
