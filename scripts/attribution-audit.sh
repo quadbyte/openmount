@@ -15,9 +15,14 @@ MAIN=origin/main
 # Collected once (command substitution, not pipes: grep -q's early
 # exit would SIGPIPE git log under pipefail and false-negative).
 AUTHOR_EMAILS=$(git log "$MAIN" --format='%ae')
+
+# Exemptions: scripts/attribution-exemptions.txt ("#<PR> reason").
+# Withdrawn or rejected contributor PRs whose content never landed
+# go here with a reason; merged work must never be exempted.
+EXEMPTIONS=$(grep -E '^#[0-9]+' scripts/attribution-exemptions.txt 2>/dev/null | awk '{print $1}' | tr -d '#' || true)
 COMMIT_BODIES=$(git log "$MAIN" --format='%B')
 
-PRS=$(gh pr list --state all --limit 200 --json number,state,author --jq '.[] | [.number, .state, .author.login] | @tsv')
+PRS=$(gh pr list --state all --limit 400 --json number,state,author --jq '.[] | [.number, .state, .author.login] | @tsv')
 MISSING=0
 while IFS=$'\t' read -r number state author; do
     # Pending PRs have not landed yet. Keep checking closed PRs because
@@ -29,6 +34,12 @@ while IFS=$'\t' read -r number state author; do
 
     # The repo owner's own PRs carry their attribution trivially.
     if [ "$author" = "sulthonzh" ]; then
+        continue
+    fi
+
+    # Documented exemptions (withdrawn/rejected PRs, pre-audit history).
+    if grep -qw "$number" <<<"$EXEMPTIONS"; then
+        echo "EXEMPT  PR #$number ($author, $state): listed in scripts/attribution-exemptions.txt"
         continue
     fi
     login="${author#app/}"

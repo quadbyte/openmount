@@ -1,0 +1,10 @@
+# PRs exempt from the attribution audit, with reasons. Format:
+#   #<PR number> <one-line reason>
+#
+# Use ONLY for contributor PRs whose authorship legitimately cannot
+# appear in main: withdrawn or rejected contributions (content never
+# landed), or history rewrites that predate the audit. Merged work
+# must never be listed here - fix the attribution instead.
+#
+# The audit (scripts/attribution-audit.sh) reads this file on every
+# CI run; exemptions are logged, not silent.
