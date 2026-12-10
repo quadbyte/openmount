@@ -175,3 +175,9 @@ scripts/check-coverage.sh "$OUT/coverage.lcov"
 # Port uniqueness across test files: the PR #20 scheduling-dependent
 # failure class. Cheap check, high diagnostic value.
 ./scripts/check-stub-ports.sh
+
+# View-copy gate: every user-facing string the view layer renders comes
+# from the UIStrings catalog, every catalog entry has a consumer, and
+# view tests compare against catalog constants - so a fork rebrands
+# copy in one file without editing view logic or breaking the suite.
+python3 scripts/check-ui-strings.py --quiet
