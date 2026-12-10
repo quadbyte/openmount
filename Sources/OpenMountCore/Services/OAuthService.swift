@@ -63,8 +63,8 @@ final class OAuthService: ObservableObject {
     /// unreliable: a SIGTERM'd rclone often prints nothing at all).
     private var cancelRequested = false
 
-    /// Blocking call: returns the raw token JSON (to be stored via
-    /// `rclone config create <name> <type> token=<json>`). Only one
+    /// Blocking call: returns the raw token JSON (to be stored via the
+    /// authenticated RC config write - never argv). Only one
     /// browser flow may run at a time: the wizard and the drive
     /// repair flow share this service, and overlapping runs would
     /// cancel each other's process.

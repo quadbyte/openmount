@@ -550,10 +550,6 @@ final class RcloneService: ObservableObject {
 
     // MARK: Mount lifecycle primitives
 
-    /// A started mount: the process (null stdio, log-file based) plus the
-    /// tail reader streaming its log lines.
-    
-
     /// Spawns the foreground rclone mount process and starts tailing its
     /// log file. Log lines (including the RC port notice) stream into
     /// `onLine` on a background queue.
@@ -853,7 +849,6 @@ final class RcloneService: ObservableObject {
 
     // MARK: Output line parsing (pure, unit tested)
 
-    /// `NOTICE : Serving remote control on http://127.0.0.1:64702/` -> 64702
     /// Validates and splits user-provided extra rclone arguments.
     /// Security-critical flags are rejected: the RC address, auth, and
     /// config path must never be overridden by user input.

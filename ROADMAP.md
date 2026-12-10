@@ -15,8 +15,10 @@
   a 180 s wait ceiling, so writeback-queue recovery reads as progress
   instead of timing out (issue #10)
 - ✅ Row density pass: metadata merged, spacing tightened (issue #10)
-- ✅ Security hardening: credentials off the command line, extra-argument
-  denylist, corrupt-config protection
+- ✅ Security hardening: extra-argument denylist, corrupt-config
+  protection; credential and config writes moved to the authenticated
+  loopback RC API (the argv-free path completed after the v0.5.0 tag
+  and ships from the next release)
 - ✅ App icon (contributed by @lapendom in issue #10) + the
   Brand.swift single-file rebranding surface
 - ✅ Governance: code of conduct, security policy, contributor-attribution

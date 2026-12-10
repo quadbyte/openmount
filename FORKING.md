@@ -162,8 +162,10 @@ needed beyond the property type.
   release pipeline (`.github/workflows/release.yml` documents the
   signing secrets a fork can configure for signed releases).
 - **Telemetry**: there is none. The only outbound traffic is rclone
-  downloads, provider identity lookups after sign-in, and rclone's own
-  OAuth. Adding telemetry is your fork's decision (and your disclosure
+  downloads (and the optional FUSE-T release lookup), provider
+  identity lookups after sign-in, and rclone's own OAuth. Remote
+  configuration writes stay on the authenticated loopback RC API.
+  Adding telemetry is your fork's decision (and your disclosure
   obligation).
 
 ## The fork regression tests

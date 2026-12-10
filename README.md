@@ -37,7 +37,7 @@
 > **Manual download note:** the binary is ad-hoc signed (this project
 > never enrolls in the Apple Developer Program). On first launch use
 > System Settings > Privacy & Security > "Open Anyway", or clear the
-> quarantine flag once: `xattr -d com.apple.quarantine OpenMount.app`.
+> quarantine flag once: `xattr -dr com.apple.quarantine OpenMount.app`.
 > The brew install needs no such step - the cask clears quarantine at
 > install time with a disclosure (sha256-pinned, built by public CI).
 

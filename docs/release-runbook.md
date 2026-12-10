@@ -146,31 +146,31 @@ gh pr create --repo sulthonzh/openmount \
 
 Wait for CI green, then merge.
 
-**Known issue (hit on every merge: PRs #33, #35, #39, #43, #44)**:
-the `main-protection` ruleset's check evaluation does not recognize
-passing check runs, so `gh pr merge --merge` fails with
-"Repository rule violations found" even when both required checks
-(build-and-test, attribution-audit) are green. The workaround is
-documented below; GitHub is aware of this ruleset-vs-check-runs
-evaluation gap.
-
-**Merge sequence (the only reliable path):**
+**Merge sequence (compliant with the main-protection ruleset):**
 
 ```bash
-# 1. Delete the ruleset temporarily
-RULESET_ID=$(gh api repos/sulthonzh/openmount/rulesets --jq '.[0].id')
-gh api -X DELETE repos/sulthonzh/openmount/rulesets/$RULESET_ID
+# 1. Sync the PR branch with main: the strict up-to-date policy
+#    requires it, and sibling sessions push to main frequently (a
+#    PR goes BEHIND within minutes - that is what "Repository rule
+#    violations found" on merge means, not a ruleset bug).
+gh pr update-branch <number> --repo sulthonzh/openmount
 
-# 2. Merge via the API (this is the step that actually works)
-sleep 3  # let the deletion propagate
-gh api -X PUT repos/sulthonzh/openmount/pulls/$(gh pr list --repo sulthonzh/openmount --state open --json number --jq '.[0].number')/merge \
-    -f merge_method=merge
+# 2. Wait for BOTH required checks green on the NEW head (CI takes
+#    ~10 minutes): build-and-test and attribution-audit. CLEAN in
+#    mergeStateStatus means green AND up to date.
+gh pr view <number> --repo sulthonzh/openmount --json mergeStateStatus
 
-# 3. Restore the ruleset immediately
-gh api -X POST repos/sulthonzh/openmount/rulesets --input - <<'EOF'
-{"name":"main-protection","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["refs/heads/main"],"exclude":[]}},"rules":[{"type":"deletion"},{"type":"non_fast_forward"},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"build-and-test"},{"context":"attribution-audit"}]}}]}
-EOF
+# 3. Merge immediately, by PR NUMBER (never "the first open PR" -
+#    renovate opens PRs weekly and an unqualified merge can take it).
+gh pr merge <number> --repo sulthonzh/openmount --merge --delete-branch
 ```
+
+NEVER delete or disable a ruleset to merge: the ruleset IS the
+protection, and the restore path can delete the wrong ruleset when
+more than one exists. Ruleset changes are reserved for deliberate
+owner-directed history surgery (AGENTS.md section 1) and must be
+re-enabled in the same session. PRs #37, #38, #40, #42 and #45 all
+merged through the compliant sequence above with the ruleset active.
 
 **If the merge still fails after the workaround**: the
 attribution-audit job may be stuck in the macOS runner queue (15+

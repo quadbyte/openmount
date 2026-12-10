@@ -61,7 +61,7 @@ struct MountManagerReauthTests {
         lines.append(dumpEmpty ? #"    echo '{}'"# : #"    echo '{"omremote":{"type":"drive"}}'"#)
         lines += [
             "    ;;",
-            #"  *" config create"*|*" config update"*|*" config delete"*)"#,
+            #"  *" config delete"*)"#,
             "    exit 0",
             "    ;;",
             #"  *" config userinfo"*)"#,

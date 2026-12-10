@@ -611,7 +611,7 @@ struct AddConnectionViewTests {
         #!/bin/bash
         echo "$@" >> "\(fx.root.path)/rclone-calls.log"
         case "$*" in
-          *"config create"*|*"config update"*|*"config delete"*)
+          *"config delete"*)
             exit 0
             ;;
           *"config userinfo"*)
@@ -672,7 +672,7 @@ struct AddConnectionViewTests {
         #!/bin/bash
         echo "$@" >> "\(fx.root.path)/rclone-calls.log"
         case "$*" in
-          *"config create"*)
+          *"config delete"*)
             exit 0
             ;;
           *"config userinfo"*)

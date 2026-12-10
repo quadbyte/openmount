@@ -160,9 +160,9 @@ enum PrivilegedError: LocalizedError, Equatable {
 }
 
 /// Runs shell commands as root through the native macOS administrator
-/// password dialog (osascript). Used for exactly two operations:
-/// creating mount point directories under /Volumes and installing the
-/// FUSE-T pkg.
+/// password dialog (osascript). Used for exactly three operations:
+/// creating mount point directories under /Volumes, managing the
+/// /etc/hosts alias, and installing the FUSE-T pkg.
 ///
 /// The command string is passed through as the AppleScript string body
 /// ONLY: osascript executes it via `sh -c <command>`, so the command must
