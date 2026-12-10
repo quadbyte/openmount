@@ -10,7 +10,7 @@ ProviderCatalog.swift` for the wizard's actual provider list.
 
 The README says "70+ cloud providers (anything rclone supports)." This
 is technically true for what rclone CAN mount (61 backend types, 37
-S3-compatible sub-providers = 87+ distinct services), but the wizard
+S3-compatible sub-providers = 82+ distinct services), but the wizard
 only offers **5 providers**. The 87 number is the engine's capability;
 5 is the user's wizard experience.
 
@@ -25,7 +25,7 @@ README FAQ documents this path).
 | Google Drive | `drive` | OAuth (browser) | 1 |
 | OneDrive | `onedrive` | OAuth (browser) | 1 (personal + business) |
 | Dropbox | `dropbox` | OAuth (browser) | 1 |
-| S3 / S3-compatible | `s3` | Credentials (form) | 37 sub-providers: AWS, Cloudflare R2, DigitalOcean Spaces, Minio, Wasabi, Linode, Scaleway, Backblaze B2 (S3-compat mode), Alibaba OSS, Tencent COS, and 27 more |
+| S3 / S3-compatible | `s3` | Credentials (form) | 31 sub-providers: AWS, Cloudflare R2, DigitalOcean Spaces, Minio, Wasabi, Linode, Scaleway, Backblaze B2 (S3-compat mode), Alibaba OSS, Tencent COS, and 20 more |
 | SFTP | `sftp` | Credentials (form) | Any SSH/SFTP server |
 
 All 5 verified: `rclone config create` returns the expected state for
