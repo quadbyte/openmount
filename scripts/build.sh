@@ -56,7 +56,31 @@ swiftc \
     -module-name OpenMount \
     "${OPT[@]}" \
     -emit-executable \
-    -o "$OUT/OpenMount" \
+    -o "$OUT/OpenMount-$ARCH" \
     "${SOURCES[@]}"
 
-echo "Built $OUT/OpenMount ($CONFIG, $ARCH)"
+# OM_UNIVERSAL=1: cross-compile the second slice and merge into a
+# universal binary at the same output path (Apple Silicon runners
+# cross-compile x86_64 through the target triple; no Intel host
+# needed). Used by the release pipeline so the shipped zip runs on
+# Apple Silicon and Intel Macs.
+if [ "${OM_UNIVERSAL:-0}" = "1" ]; then
+    OTHER="x86_64"
+    if [ "$ARCH" = "x86_64" ]; then OTHER="arm64"; fi
+    swiftc \
+        -swift-version 5 \
+        -target "${OTHER}-apple-macos13.0" \
+        -sdk "$SDK" \
+        -module-name OpenMount \
+        "${OPT[@]}" \
+        -emit-executable \
+        -o "$OUT/OpenMount-$OTHER" \
+        "${SOURCES[@]}"
+    lipo -create -output "$OUT/OpenMount" \
+        "$OUT/OpenMount-$ARCH" "$OUT/OpenMount-$OTHER"
+    rm -f "$OUT/OpenMount-$ARCH" "$OUT/OpenMount-$OTHER"
+    echo "Built $OUT/OpenMount ($CONFIG, universal: $ARCH + $OTHER)"
+else
+    mv "$OUT/OpenMount-$ARCH" "$OUT/OpenMount"
+    echo "Built $OUT/OpenMount ($CONFIG, $ARCH)"
+fi
