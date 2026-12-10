@@ -503,7 +503,7 @@ struct RcloneServiceMoreTests {
     }
 
     @MainActor
-    @Test func configCreateBuildsSortedArgumentsAndSucceeds() async throws {
+    @Test func configCreateWritesTheExactRequestPayloadAndSucceeds() async throws {
         let fx = Fixtures()
         defer { fx.cleanup() }
         let (service, _) = makeService(fx)
@@ -515,10 +515,19 @@ struct RcloneServiceMoreTests {
             parameters: ["client_id": "abc", "region": "eu"],
             obscure: true
         )
+        // The only spawn is the realistic rcd start; the payload rides
+        // the RC request, never argv.
         #expect(fx.rcloneCalls() == [
             "version",
-            "--config \(service.configURL.path) config create work drive --non-interactive --obscure client_id abc region eu",
+            "--config \(service.configURL.path) rcd --rc-addr 127.0.0.1:0",
         ])
+        let requests = fx.configRequests()
+        #expect(requests.count == 1)
+        let request = try #require(requests.first)
+        #expect(request.name == "work")
+        #expect(request.type == "drive")
+        #expect(request.parameters == ["client_id": "abc", "region": "eu"])
+        #expect(request.opt.obscure == true)
     }
 
     @MainActor
@@ -531,8 +540,15 @@ struct RcloneServiceMoreTests {
         try await service.configCreate(name: "minimal", type: "s3", parameters: [:])
         #expect(fx.rcloneCalls() == [
             "version",
-            "--config \(service.configURL.path) config create minimal s3 --non-interactive",
+            "--config \(service.configURL.path) rcd --rc-addr 127.0.0.1:0",
         ])
+        let requests = fx.configRequests()
+        #expect(requests.count == 1)
+        let request = try #require(requests.first)
+        #expect(request.name == "minimal")
+        #expect(request.type == "s3")
+        #expect(request.parameters.isEmpty)
+        #expect(request.opt.obscure == false)
     }
 
     @MainActor
@@ -543,7 +559,7 @@ struct RcloneServiceMoreTests {
         #!/bin/bash
         echo "$@" >> "\(fx.root.path)/rclone-calls.log"
         case "$*" in
-          *"config create"*|*"config delete"*|*"config update"*|*obscure*)
+          *"config create"*|*"config delete"*|*"config update"*|*" rcd "*|*obscure*)
             echo "write failed badly" >&2
             exit 1
             ;;
@@ -571,16 +587,10 @@ struct RcloneServiceMoreTests {
         } catch {
             #expect(error.localizedDescription.contains("write failed badly"))
         }
-        do {
-            _ = try await service.obscure("secret")
-            Issue.record("expected obscure failure")
-        } catch {
-            #expect(error.localizedDescription.contains("write failed badly"))
-        }
     }
 
     @MainActor
-    @Test func configUpdateSucceedsAndPassesExactVector() async throws {
+    @Test func configUpdateWritesTheExactRequestPayload() async throws {
         let fx = Fixtures()
         defer { fx.cleanup() }
         let (service, _) = makeService(fx)
@@ -588,7 +598,14 @@ struct RcloneServiceMoreTests {
 
         try await service.configUpdate(name: "work", parameters: ["token": "tok2", "aaa": "1"])
         #expect(fx.rcloneCalls().last
-            == "--config \(service.configURL.path) config update work --non-interactive aaa 1 token tok2")
+            == "--config \(service.configURL.path) rcd --rc-addr 127.0.0.1:0")
+        let requests = fx.configRequests()
+        #expect(requests.count == 1)
+        let request = try #require(requests.first)
+        #expect(request.name == "work")
+        #expect(request.type == nil)
+        #expect(request.parameters == ["token": "tok2", "aaa": "1"])
+        #expect(request.opt.obscure == false)
     }
 
     @MainActor
@@ -666,17 +683,6 @@ struct RcloneServiceMoreTests {
         #expect(await service.remoteExists(name: "gdrive"))
         try? "".write(to: fx.root.appendingPathComponent("empty-mode"), atomically: true, encoding: .utf8)
         #expect(await service.remoteExists(name: "gdrive") == false)
-    }
-
-    @MainActor
-    @Test func obscureReturnsTrimmedOutput() async throws {
-        let fx = Fixtures()
-        defer { fx.cleanup() }
-        let (service, _) = makeService(fx)
-        await service.updateBinary(fx.fakeRclone(stdout: ["obscured-value\n"]))
-
-        let obscured = try await service.obscure("secret")
-        #expect(obscured == "obscured-value")
     }
 
     @MainActor

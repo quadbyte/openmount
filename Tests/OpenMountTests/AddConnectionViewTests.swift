@@ -597,7 +597,7 @@ struct AddConnectionViewTests {
         // flow ends at the noToken catch: give the task a beat to settle
         // before the negative assertion.
         try? await Task.sleep(nanoseconds: 400_000_000)
-        #expect(!fx.rcloneCalls().contains { $0.contains("config create") })
+        #expect(fx.configRequests().isEmpty)
     }
 
     /// Token blob WITH an access_token: the OneDrive discovery branch
@@ -662,7 +662,7 @@ struct AddConnectionViewTests {
         }
         #expect(identified)
         // The pre-created remote was reused, not recreated.
-        #expect(!fx.rcloneCalls().contains { $0.contains("config create") })
+        #expect(fx.configRequests().isEmpty)
     }
 
     @Test func completedSignInIdentifiesTheAccountThroughTheRemote() async {
@@ -709,7 +709,7 @@ struct AddConnectionViewTests {
         await waitFor { fx.rcloneCalls().contains { $0.contains("userinfo") } }
         #expect(fx.rcloneCalls().contains { $0.contains("authorize drive") })
         #expect(fx.rcloneCalls().contains { $0.contains("userinfo") })
-        #expect(!fx.rcloneCalls().contains { $0.contains("config create") })
+        #expect(fx.configRequests().isEmpty)
     }
 
     @Test func mountDirectoryPanelIsConfiguredForDirectories() {
@@ -825,7 +825,7 @@ struct AddConnectionViewTests {
             done
             exit 0
             ;;
-          *"config create"*|*"config update"*|*"config delete"*|*"config userinfo"*|*"obscure"*)
+          *"config delete"*|*"config userinfo"*)
             exit 0
             ;;
           *"config dump"*)
@@ -993,7 +993,7 @@ struct AddConnectionViewTests {
         // Task, and the phase is already .idle before the flow begins.
         await waitFor { fx.rcloneCalls().contains { $0.contains("authorize onedrive") } }
         #expect(fx.rcloneCalls().contains { $0.contains("authorize onedrive") })
-        #expect(!fx.rcloneCalls().contains { $0.contains("config create") })
+        #expect(fx.configRequests().isEmpty)
     }
 
     // MARK: - Account step: reuse picker + label row
@@ -1318,11 +1318,42 @@ struct AddConnectionViewTests {
             cryptSalt: "salt2", cryptUseSalt: true
         ))
         probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
-        await waitFor(30) { fx.rcloneCalls().contains { $0.contains("crypt") } }
-        let calls = fx.rcloneCalls()
-        #expect(calls.contains { $0.contains("obscure") })
-        #expect(calls.contains { $0.contains("create google-drive_crypt crypt") })
-        #expect(calls.contains { $0.contains("remote") })
+        await waitFor(30) { fx.configRequests().contains { $0.type == "crypt" } }
+        let requests = fx.configRequests()
+        let overlay = requests.first { $0.name == "google-drive_crypt" }
+        #expect(overlay?.type == "crypt")
+        // The overlay request carries obscure:true and the PLAINTEXT
+        // password in its parameters (rclone obscures server-side).
+        #expect(overlay?.opt.obscure == true)
+        #expect(overlay?.parameters["password"] == "pw")
+        #expect(overlay?.parameters["remote"] == "google-drive:Photos")
+    }
+
+    /// Security guard: the crypt password rides the RC request payload
+    /// only. No spawned process argv line may ever carry the plaintext
+    /// (argv is world-readable via ps).
+    @Test func cryptPasswordNeverRidesArgv() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx, binaries: fx.fakeBinaries(["rclone": "#!/bin/bash\necho \"$@\" >> \"\(fx.root.path)/rclone-calls.log\"\nexit 0"]))
+        await wireRclone(world, fx)
+        let view = makeView(fx, world, state: WizardState(
+            step: .review, provider: .googleDrive, remotePath: "Photos", oauthToken: tokenBlob,
+            cryptEnabled: true, cryptPassword: "argv-bait-marker-4f2a", // gitleaks:allow - synthetic test bait, not a credential
+            cryptSalt: "salt2", cryptUseSalt: true
+        ))
+        probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
+        await waitFor(30) {
+            fx.configRequests().contains { $0.parameters["password"] == "argv-bait-marker-4f2a" }
+        }
+        // The write went through the rcd path...
+        #expect(fx.rcloneCalls().contains { $0.contains("rcd") })
+        // ... the payload carries the plaintext password with obscure:true ...
+        let overlay = fx.configRequests().first { $0.name == "google-drive_crypt" }
+        #expect(overlay?.opt.obscure == true)
+        #expect(overlay?.parameters["password"] == "argv-bait-marker-4f2a")
+        // ... and no argv line ever does.
+        #expect(!fx.rcloneCalls().contains { $0.contains("argv-bait-marker-4f2a") })
     }
 
     @Test func testConnectionWithoutTokenFailsIntoTheErrorState() async {
@@ -1360,7 +1391,7 @@ struct AddConnectionViewTests {
         probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("lsd gd1:") } }
         #expect(fx.rcloneCalls().contains { $0.contains("lsd gd1:") })
-        #expect(!fx.rcloneCalls().contains { $0.contains("config create") })
+        #expect(fx.configRequests().isEmpty)
     }
 
     @Test func secondCryptTestDeletesTheStaleOverlay() async {
@@ -1377,8 +1408,8 @@ struct AddConnectionViewTests {
         ))
         let test = probeButtons(in: view.body).first { $0.labelText == "Test Connection" }
         test?.tap()
-        await waitFor(30) { fx.rcloneCalls().contains { $0.contains("create google-drive_crypt crypt") } }
-        #expect(fx.rcloneCalls().contains { $0.contains("create google-drive_crypt crypt") })
+        await waitFor(30) { fx.configRequests().contains { $0.name == "google-drive_crypt" } }
+        #expect(fx.configRequests().contains { $0.name == "google-drive_crypt" })
         test?.tap()
         await waitFor(30) { fx.rcloneCalls().contains { $0.contains("delete google-drive_crypt") } }
         #expect(fx.rcloneCalls().contains { $0.contains("delete google-drive_crypt") })
@@ -1395,8 +1426,8 @@ struct AddConnectionViewTests {
         probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
         await waitFor(15) { fx.rcloneCalls().contains { $0.contains("config delete google-drive") } }
         #expect(fx.rcloneCalls().contains { $0.contains("config delete google-drive") })
-        await waitFor { fx.rcloneCalls().contains { $0.contains("config create google-drive drive") } }
-        #expect(fx.rcloneCalls().contains { $0.contains("config create google-drive drive") })
+        await waitFor(15) { fx.configRequests().contains { $0.name == "google-drive" } }
+        #expect(fx.configRequests().contains { $0.name == "google-drive" && $0.type == "drive" })
         await waitFor { !world.store.drives.isEmpty }
         #expect(world.store.drives.first?.remoteName == "google-drive")
     }
@@ -1420,7 +1451,7 @@ struct AddConnectionViewTests {
         #expect(drive?.accountLabel == "Work")
         #expect(drive?.crypt == nil)
         #expect(drive?.remotePath == nil)
-        #expect(fx.rcloneCalls().contains { $0.contains("config create google-drive drive") })
+        #expect(fx.configRequests().contains { $0.name == "google-drive" && $0.type == "drive" })
     }
 
     @Test func addDriveWithoutTokenLeavesTheStoreUntouched() async {
@@ -1456,9 +1487,15 @@ struct AddConnectionViewTests {
         let savedID = await waitForDriveID(world.store)
         await waitFor { world.mounts.phase(for: savedID).isFailure }
         #expect(world.mounts.phase(for: savedID).isFailure)
-        // The sftp branch expands the key file tilde and obscures.
-        #expect(fx.rcloneCalls().contains { $0.contains("key_file") })
-        #expect(fx.rcloneCalls().contains { $0.contains("--obscure") })
+        // The sftp branch expands the key file tilde; the request rides
+        // the RC payload with obscure:true (never argv).
+        let sftpRequest = fx.configRequests().first
+        #expect(sftpRequest?.parameters == [
+            "host": " box.local ".trimmingCharacters(in: .whitespaces),
+            "user": "ops",
+            "key_file": ("~/id_test_key" as NSString).expandingTildeInPath,
+        ])
+        #expect(sftpRequest?.opt.obscure == true)
     }
 
     @Test func addDriveOneDriveStoresTheDiscoveredDrive() async {
@@ -1472,8 +1509,9 @@ struct AddConnectionViewTests {
         ))
         probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
         await waitFor { !world.store.drives.isEmpty }
-        #expect(fx.rcloneCalls().contains { $0.contains("drive_id") })
-        #expect(fx.rcloneCalls().contains { $0.contains("drive_type") })
+        let oneDriveRequest = fx.configRequests().first
+        #expect(oneDriveRequest?.parameters["drive_id"] == "drive-1")
+        #expect(oneDriveRequest?.parameters["drive_type"] == "personal")
     }
 
     @Test func addDriveOneDriveWithoutDiscoveryRefuses() async {
@@ -1500,11 +1538,13 @@ struct AddConnectionViewTests {
         ))
         probeButtons(in: aws.body).first { $0.labelText == "Add Drive" }?.tap()
         await waitFor { !world.store.drives.isEmpty }
-        let calls = fx.rcloneCalls()
-        #expect(calls.contains { $0.contains("provider") })
-        #expect(calls.contains { $0.contains("access_key_id") })
-        // Empty credentials are dropped entirely.
-        #expect(!calls.contains { $0.contains("region") })
+        // Trimmed values; empty credentials (region) are dropped entirely.
+        let s3Request = fx.configRequests().first
+        #expect(s3Request?.parameters == [
+            "provider": "AWS S3",
+            "access_key_id": "AKID",
+            "secret_access_key": "sec",
+        ])
     }
 
     @Test func addDriveS3CompatibleUsesOtherProvider() async {
@@ -1519,7 +1559,7 @@ struct AddConnectionViewTests {
         ))
         probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
         await waitFor { !world.store.drives.isEmpty }
-        #expect(fx.rcloneCalls().contains { $0.contains("provider") })
+        #expect(fx.configRequests().contains { $0.parameters["provider"] == "Other" })
     }
 
     @Test func addDriveWithACollisionRefusesToSave() async {
@@ -1530,10 +1570,10 @@ struct AddConnectionViewTests {
         world.store.upsert(CloudDrive(name: "Existing", remoteName: "other", provider: .googleDrive, mountPath: "/Volumes/Google Drive"))
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, oauthToken: tokenBlob, mountNow: false))
         probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
-        // Wait on the create log: the save runs on a MainActor task that
+        // Wait on the request log: the save runs on a MainActor task that
         // can lag seconds behind the tap under parallel-suite load.
-        await waitFor(15) { fx.rcloneCalls().contains { $0.contains("config create") } }
-        #expect(fx.rcloneCalls().contains { $0.contains("config create google-drive drive") })
+        await waitFor(15) { fx.configRequests().contains { $0.name == "google-drive" } }
+        #expect(fx.configRequests().contains { $0.name == "google-drive" && $0.type == "drive" })
         // The defensive re-check throws before the upsert.
         #expect(world.store.drives.count == 1)
         #expect(world.store.drives.first?.name == "Existing")
@@ -1554,7 +1594,7 @@ struct AddConnectionViewTests {
         await waitFor { !world.store.drives.isEmpty }
         #expect(fx.rcloneCalls().contains { $0.contains("delete old-token") })
         // The existing created remote is reused, not recreated.
-        #expect(!fx.rcloneCalls().contains { $0.contains("config create") })
+        #expect(fx.configRequests().isEmpty)
     }
 
     @Test func saveWithCryptPersistsTheOverlaySettings() async {
@@ -1573,6 +1613,6 @@ struct AddConnectionViewTests {
             filenameEncryption: .off, directoryNameEncryption: false, usesFilenameSalt: true
         ))
         #expect(drive?.cryptSectionName == "google-drive_crypt")
-        #expect(fx.rcloneCalls().contains { $0.contains("create google-drive_crypt crypt") })
+        #expect(fx.configRequests().contains { $0.name == "google-drive_crypt" && $0.type == "crypt" })
     }
 }

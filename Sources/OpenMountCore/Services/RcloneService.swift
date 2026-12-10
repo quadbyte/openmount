@@ -398,16 +398,6 @@ final class RcloneService: ObservableObject {
         ((try? await configDump()) ?? [:])[name] != nil
     }
 
-    /// Obscures a password exactly the way rclone itself does, so it can be
-    /// stored safely in rclone.conf.
-    func obscure(_ secret: String) async throws -> String {
-        let outcome = try await runRclone(["--config", configURL.path, "obscure", secret], timeout: 15)
-        guard outcome.succeeded else {
-            throw RcloneError.configWriteFailed(remote: "(obscure)", output: outcome.stderr)
-        }
-        return outcome.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     /// Proves a remote works before saving it (also triggers a token refresh
     /// for OAuth remotes, which rclone writes back to the config file).
     func testConnection(remote: String) async throws {
@@ -536,8 +526,6 @@ final class RcloneService: ObservableObject {
         return args
     }
 
-    /// Substring unique to this drive's rclone argv: the remote, the mount
-    /// point, and the volname flag that always follows it. Used to adopt
     /// The per-drive process signature: every rclone argv carries
     /// --log-file <dir>/<drive uuid>.log, so the uuid token uniquely
     /// identifies one drive's process across BOTH argv shapes (the

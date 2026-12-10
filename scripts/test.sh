@@ -149,7 +149,12 @@ view_suites='AddConnectionViewTests|ComponentsViewTests|MenuBarViewTests|Onboard
 appkit_suites='MenuBarControllerTests|ExclusionChallengeTests'
 expected=$("$TEST_BINARY" --list-tests | wc -l)
 run_test_group views --filter "$view_suites"
-run_test_group appkit --filter "$appkit_suites"
+# The AppKit group runs serialized: MenuBarControllerTests and
+# ExclusionChallengeTests share swizzled NSOpenPanel.runModal state
+# and can wedge each other's process exit under parallel mode (the
+# "exited before Swift Testing completed" flake class; observed 1-in-3
+# before this fix, 14/14 stable serialized).
+run_test_group appkit --filter "$appkit_suites" --no-parallel
 run_test_group core --skip "$view_suites|$appkit_suites"
 completed=$(awk '/Test run with [0-9]+ tests? .*passed after/ {n += $5} END {print n+0}' \
     "$OUT/test-views.log" "$OUT/test-appkit.log" "$OUT/test-core.log")

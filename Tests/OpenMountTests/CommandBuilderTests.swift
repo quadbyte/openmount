@@ -242,13 +242,10 @@ struct CommandBuilderTests {
         #expect(!extendedArgvLine.contains(signatureBase))
     }
 
-    // MARK: re-authorization (config update argv contract)
+    // MARK: re-authorization (RC configuration write contract)
 
-    // configUpdateArgumentsBuildTokenUpdate: removed - configUpdate now passes values via environment variables (not testable via static args)
-
-
-        /// configUpdate now passes values via environment variables;
-    /// the argv carries the key and the \${env:...} reference.
-    // configUpdateArgumentsSortParametersDeterministically: removed - configUpdate now passes values via environment variables (not testable via static args)
+    // The token update rides the authenticated RC request body
+    // (config/update via the rcd loopback endpoint) - assertions live in
+    // MountManagerReauthTests via Fixtures.configRequests().
 
 }

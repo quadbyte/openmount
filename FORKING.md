@@ -194,7 +194,8 @@ Beyond Brand.swift and the tests, budget an hour for:
 - [ ] `.github/FUNDING.yml` - remove or point to your sponsors.
 - [ ] Docs: `README.md`, `CONTRIBUTING.md`, `SPONSORS.md`,
       `ROADMAP.md`, `LICENSE` header reference, `docs/releases/*`.
-- [ ] App icon + accent color (see above) - none exists today.
+- [ ] Your app icon and accent color (replace the iconset PNGs, see
+      above; the shipped one is a community contribution).
 - [ ] The FSKit extension constants, if you ship that engine.
 
 ## MIT license obligations
