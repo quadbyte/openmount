@@ -101,11 +101,11 @@ jobs:
       - name: Run the full test battery (a release ships only from green)
         run: |
           swift test
-          ./scripts/build.sh release
+          OM_UNIVERSAL=1 ./scripts/build.sh release
           ./scripts/test.sh
 
-      - name: Assemble the app bundle
-        run: make app
+      - name: Assemble the app bundle (universal binary)
+        run: make app OM_UNIVERSAL=1
 
       - name: Import the Developer ID certificate
         if: steps.version.outputs.dry_run == 'false' && steps.signing.outputs.signed == 'true'
