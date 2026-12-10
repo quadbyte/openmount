@@ -1,34 +1,39 @@
-# OpenMount
+<p align="center">
+  <img src="docs/brand/icon-256.png" width="128" height="128" alt="OpenMount" />
+</p>
 
-**Your cloud drives, mounted on your Mac. Reliable.**
+<h1 align="center">OpenMount</h1>
 
-OpenMount mounts Google Drive, OneDrive, Dropbox, S3, and SFTP as
-native volumes under /Volumes. Built on rclone - the most
-battle-tested cloud engine that exists - with an operations layer
-that actually manages mounts like infrastructure.
+<p align="center">
+  <strong>Your cloud drives, mounted on your Mac. Reliable.</strong>
+</p>
 
-[![CI](https://github.com/sulthonzh/openmount/actions/workflows/ci.yml/badge.svg)](https://github.com/sulthonzh/openmount/actions)
-[![Test Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)](https://github.com/sulthonzh/openmount)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2.svg)](https://github.com/sponsors/sulthonzh)
+<p align="center">
+  OpenMount mounts Google Drive, OneDrive, Dropbox, S3, and SFTP as
+  native volumes under /Volumes. Built on rclone - the most
+  battle-tested cloud engine that exists - with an operations layer
+  that actually manages mounts like infrastructure.
+</p>
 
-![The OpenMount menu bar popover: three drives mounted over NFS with live VFS cache usage](docs/screenshots/popover.png)
+<p align="center">
+  <a href="https://github.com/sulthonzh/openmount/actions/workflows/ci.yml"><img src="https://github.com/sulthonzh/openmount/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/sulthonzh/openmount"><img src="https://img.shields.io/badge/coverage-100%25-brightgreen" alt="Test Coverage" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://github.com/sponsors/sulthonzh"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2.svg" alt="GitHub Sponsors" /></a>
+</p>
 
-## Install
+<p align="center">
+  <img src="docs/screenshots/popover.png" width="356" alt="The OpenMount menu bar popover: three drives mounted over NFS with live VFS cache usage" />
+</p>
 
-```bash
-brew install --cask sulthonzh/tap/openmount
-```
+<p align="center">
+  <code>brew install --cask sulthonzh/tap/openmount</code>
+</p>
 
-Or [download from GitHub Releases](https://github.com/sulthonzh/openmount/releases/latest).
-The binary is ad-hoc signed (the permanent stance - this project
-never enrolls in the Apple Developer Program), so macOS will ask on
-first launch: use System Settings > Privacy & Security > "Open
-Anyway", or clear the quarantine flag once with
-`xattr -d com.apple.quarantine OpenMount.app`. The brew install
-needs no such step - the cask clears quarantine at install time with
-a disclosure (the download is sha256-pinned and built by public CI
-from fully public source).
+<p align="center">
+  or <a href="https://github.com/sulthonzh/openmount/releases/latest">download from GitHub Releases</a>
+</p>
+
 
 ## Why OpenMount
 
