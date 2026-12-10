@@ -78,24 +78,15 @@ the composition root is `AppModel` in `Sources/OpenMount/App.swift` -
 swap or wrap services there (see
 [Swapping service implementations](#swapping-service-implementations)).
 
-**Icon** (none ships today; the menu bar icon is the SF Symbol
-`externaldrive`):
-
-1. Create `Packaging/Assets.xcassets/AppIcon.appiconset` with your icon
-   (1024x1024 PNG plus the standard sizes) and, if you want a custom
-   accent, `AccentColor.colorset`.
-2. Compile the catalog into the bundle during `make app`:
-
-   ```bash
-   xcrun actool Packaging/Assets.xcassets \
-       --compile MyApp.app/Contents/Resources \
-       --platform macosx --minimum-deployment-target 13.0 \
-       --app-icon AppIcon
-   ```
-
-3. Set `CFBundleIconFile = AppIcon` in the stamped Info.plist (add it
-   to `scripts/brand.py`'s `STAMP_KEYS` or to the template plist).
-4. Replace the SF Symbol name in `MenuBarController.swift` if you want
+**Icon**: the app icon is the ten-PNG set in
+`Packaging/AppIcon.iconset/` (the shipped one is a community
+contribution from issue #10). To use your own: replace the ten PNGs,
+keeping the exact file names - any 1024x1024 master downscaled to
+the standard 16 through 512@2x sizes works. `make app` compiles them
+into `AppIcon.icns` inside the bundle automatically (the step is
+guarded: an icon-less fork still builds), and the template plist
+already carries `CFBundleIconFile`. Replace the SF Symbol name in
+`MenuBarController.swift` if you want
    a custom menu-bar glyph.
 
 **Strings**: all user-visible text interpolates `Brand.appName` (or

@@ -47,6 +47,12 @@ The rules, in force since:
 - Follow ARCHITECTURE.md (the 8 design rules) and the coding
   standards in CONTRIBUTING.md. Test files use the
   `#if canImport(OpenMount)` import guard (single-module harness).
+- Known flaky tests (documented, queued for deflaking - do not
+  debug them as regressions before checking the signature):
+  `saveWithCryptPersistsTheOverlaySettings` (15 s waitFor budget on
+  loaded runners) and `skipUploadDrainEndsTheWaitAndProceeds`
+  (40 s drain timing on loaded runners). A red CI run naming one
+  of these two is a re-run candidate; anything else is real.
 
 ## 3. Permanent stances (owner decisions)
 

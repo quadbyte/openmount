@@ -21,6 +21,14 @@ brew install --cask sulthonzh/tap/openmount
 ```
 
 Or [download from GitHub Releases](https://github.com/sulthonzh/openmount/releases/latest).
+The binary is ad-hoc signed (the permanent stance - this project
+never enrolls in the Apple Developer Program), so macOS will ask on
+first launch: use System Settings > Privacy & Security > "Open
+Anyway", or clear the quarantine flag once with
+`xattr -d com.apple.quarantine OpenMount.app`. The brew install
+needs no such step - the cask clears quarantine at install time with
+a disclosure (the download is sha256-pinned and built by public CI
+from fully public source).
 
 ## Why OpenMount
 
@@ -67,15 +75,22 @@ feature is absent. Prices checked November 2026.*
 
 ## Mount engines
 
-OpenMount supports three mount engines per drive:
+OpenMount ships two mount engines per drive:
 
 1. **NFS (default, kext-less)** - mounts as a network volume via
-   rclone's NFS server. No kernel extensions, no root, no SIP changes.
-   Drives appear as `OpenMount:/` (branded server name, not `localhost`).
+   rclone's NFS server. No kernel extensions, no root daemon, no SIP
+   changes. Drives appear as `OpenMount:/` (branded server name, not
+   `localhost`). macOS asks for your administrator password to create
+   each drive's folder under /Volumes, and once to add the `OpenMount`
+   name to /etc/hosts (declining that one falls back to `localhost`
+   mounting).
 2. **FUSE (opt-in)** - mounts as a local disk via FUSE-T or macFUSE.
    Requires installing a FUSE implementation.
-3. **FSKit** - Apple's new native filesystem framework. Mounts
-   as a real local disk with zero kernel extensions. Requires macOS 26+.
+
+A third engine, Apple's FSKit, is implemented in this repository but
+ships only from signing forks: its entitlement is kernel-enforced and
+this project never enrolls in the Apple Developer Program (see
+ROADMAP.md).
    
 
 ## Encryption
@@ -120,6 +135,20 @@ Contributions merge with authorship preserved - see
 - macOS 13+ (Ventura or later)
 - Apple Silicon or Intel
 - rclone (installed automatically on first launch, or via brew)
+
+## Security
+
+- Credentials never appear on process command lines (command lines
+  are world-readable via `ps`); they pass through environment
+  variables, and the rclone config lives at
+  `~/Library/Application Support/OpenMount/rclone.conf` with mode 600.
+- No telemetry. The only outbound traffic is rclone downloads, one
+  provider identity lookup after sign-in, and rclone's own OAuth.
+- Mounting prompts for your administrator password to create each
+  drive's folder under /Volumes and once for the /etc/hosts alias
+  (declining the latter falls back to `localhost` mounting).
+- Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+  The full posture is in [docs/security-review.md](docs/security-review.md).
 
 ## Build from source
 

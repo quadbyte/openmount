@@ -1,6 +1,6 @@
 # OpenMount Roadmap
 
-## Shipped (v0.4.1, December 2026)
+## Shipped (v0.4.2, December 2026)
 
 - ✅ NFS engine: kext-less, branded `OpenMount:` server name
 - ✅ FUSE engine: opt-in for macFUSE/FUSE-T users
@@ -17,7 +17,8 @@
 - ✅ Row density pass: metadata merged, spacing tightened (issue #10)
 - ✅ Security hardening: credentials off the command line, extra-argument
   denylist, corrupt-config protection
-- ✅ First app icon + the Brand.swift single-file rebranding surface
+- ✅ App icon (contributed by @lapendom in issue #10) + the
+  Brand.swift single-file rebranding surface
 - ✅ Governance: code of conduct, security policy, contributor-attribution
   rules with a CI audit gate
 - ✅ 100% line coverage gate, CI-enforced
