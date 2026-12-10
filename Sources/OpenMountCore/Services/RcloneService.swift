@@ -124,13 +124,32 @@ struct RcloneRCClient {
             throw RcloneError.rcTransport("Invalid response from rclone rc")
         }
         guard (200..<300).contains(http.statusCode) else {
-            throw RcloneError.rcTransport("rclone rc returned HTTP \(http.statusCode) for \(endpoint)")
+            // rclone's RC error responses carry {"error": "..."} with the
+            // actual reason (e.g. which config parameter was rejected).
+            // Surface it, redaction-filtered, instead of a bare status code.
+            let reason = Self.rcErrorBody(from: data)
+            let detail = reason.map { ": \($0)" } ?? ""
+            throw RcloneError.rcTransport("rclone rc returned HTTP \(http.statusCode) for \(endpoint)\(detail)")
         }
         do {
             return try JSONDecoder().decode(D.self, from: data)
         } catch {
             throw RcloneError.rcTransport("Unreadable response from rclone rc for \(endpoint)")
         }
+    }
+
+    /// Extracts rclone's {"error": "..."} message from a non-2xx RC
+    /// response body, filtered through the log redaction rules. Returns
+    /// nil when the body is not the expected shape or fails redaction.
+    private static func rcErrorBody(from data: Data) -> String? {
+        struct RCErrorReply: Decodable {
+            let error: String?
+        }
+        guard let reply = try? JSONDecoder().decode(RCErrorReply.self, from: data),
+              let message = reply.error,
+              !message.isEmpty,
+              LogRedaction.isSafe(line: message) else { return nil }
+        return message
     }
 
     func stats() async -> VFSStats? {
@@ -347,7 +366,6 @@ final class RcloneService: ObservableObject {
         let server = try LiveProcess(
             program: binary,
             arguments: ["--config", configURL.path, "rcd", "--rc-addr", "127.0.0.1:0",
-                        "--rc-serve=false", "--rc-web-gui=false", "--rc-no-auth=false",
                         "--log-level", "NOTICE"],
             environment: ["RCLONE_RC_USER": credentials.user, "RCLONE_RC_PASS": credentials.password],
             onLine: { _ in }
@@ -716,7 +734,6 @@ final class RcloneService: ObservableObject {
     /// `diskutil unmount [force]`. The SAFE order (verified): unmount the
     /// volume first; rclone exits by itself once the mount is gone. Killing
     /// rclone while still mounted leaves a stale NFS mount.
-    @discardableResult
     /// Unmounts the volume WITHOUT removing the mount point directory.
     /// diskutil deletes the mount point it unmounts; for /Volumes paths a
     /// deleted mount point forces a privileged re-creation (the admin

@@ -71,7 +71,9 @@ struct SystemLoginItemService: LoginItemManaging {
     }
 
     func register() async throws {
-        try await SMAppService.mainApp.register()
+        // SMAppService.register is async-annotated but performs no
+        // async work in the current SDK; the await would warn.
+        try SMAppService.mainApp.register()
     }
 
     func unregister() async throws {

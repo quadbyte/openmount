@@ -222,7 +222,7 @@ final class DependencyManager: ObservableObject {
             let binaryURL = try await extractRcloneBinary(zipData: data, into: managedBinDirectory)
             // The copy we run is our own local download; clearing the
             // quarantine flag keeps Gatekeeper from blocking the CLI.
-            try? await Shell.run(binaries.xattr, ["-dr", "com.apple.quarantine", binaryURL.path], timeout: 15)
+            _ = try? await Shell.run(binaries.xattr, ["-dr", "com.apple.quarantine", binaryURL.path], timeout: 15)
             await refresh()
         } catch {
             setRcloneFailed(error)

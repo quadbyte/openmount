@@ -593,19 +593,23 @@ final class MountManager: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            guard let self,
-                  let path = notification.userInfo?["path"] as? String else { return }
-            let folder = URL(fileURLWithPath: path)
-            // Find the drive whose mount path contains this folder.
-            let drive = self.store.drives.first { drive in
-                folder.path.hasPrefix(drive.mountPath)
-            }
-            guard let drive else { return }
-            Task {
-                do {
-                    try await self.refreshFolder(folder, on: drive)
-                } catch {
-                    self.reportRefreshFailure(drive, error)
+            // Delivers on queue: .main (guaranteed above); assumeIsolated
+            // lets the Sendable closure touch MainActor state.
+            MainActor.assumeIsolated {
+                guard let self,
+                      let path = notification.userInfo?["path"] as? String else { return }
+                let folder = URL(fileURLWithPath: path)
+                // Find the drive whose mount path contains this folder.
+                let drive = self.store.drives.first { drive in
+                    folder.path.hasPrefix(drive.mountPath)
+                }
+                guard let drive else { return }
+                Task {
+                    do {
+                        try await self.refreshFolder(folder, on: drive)
+                    } catch {
+                        self.reportRefreshFailure(drive, error)
+                    }
                 }
             }
         }

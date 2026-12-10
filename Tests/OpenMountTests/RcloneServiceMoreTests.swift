@@ -454,13 +454,17 @@ struct RcloneServiceMoreTests {
         """])
         let session = RecordingURLProtocol.session()
         defer { session.finishTasksAndInvalidate() }
+        // rclone's RC error responses carry {"error": "..."}; the
+        // transport must surface it alongside the status code.
+        let rejection = "config value invalid for key: port"
         RecordingURLProtocol.setHandler(forPrefix: stubPrefix) { request, data in
             let object = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Basic ") == true)
             #expect(object?["name"] as? String == "isolated")
             #expect(object?["parameters"] as? [String: String] == ["port": "2222", "user": "fixture"])
-            return request.url?.path == "/config/create" ? (200, "{}") : (422, "{}")
+            let body = "{\"error\":\"\(rejection)\"}"
+            return request.url?.path == "/config/create" ? (200, "{}") : (422, body)
         }
         defer { RecordingURLProtocol.removeHandler(forPrefix: stubPrefix) }
 
@@ -474,6 +478,39 @@ struct RcloneServiceMoreTests {
             Issue.record("Expected an HTTP failure from config/update")
         } catch {
             #expect(error.localizedDescription.contains("HTTP 422 for config/update"))
+            #expect(error.localizedDescription.contains(rejection))
+        }
+    }
+
+    @MainActor
+    @Test func configurationWriterHidesErrorBodiesThatFailRedaction() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let config = fx.root.appendingPathComponent("rclone.conf")
+        let stubPrefix = "http://127.0.0.1:64913"
+        let binaries = fx.fakeBinaries(["rclone": """
+        #!/bin/bash
+        test -n "$RCLONE_RC_USER" && test -n "$RCLONE_RC_PASS" || exit 1
+        /bin/sleep 0.15
+        printf '%s\n' 'NOTICE: Serving remote control on \(stubPrefix)/' >&2
+        exec /bin/sleep 15
+        """])
+        let session = RecordingURLProtocol.session()
+        defer { session.finishTasksAndInvalidate() }
+        // A rejection body shaped like a secret must NOT be surfaced.
+        RecordingURLProtocol.setHandler(forPrefix: stubPrefix) { _, _ in
+            (422, "{\"error\":\"password=hunter2 rejected\"}")
+        }
+        defer { RecordingURLProtocol.removeHandler(forPrefix: stubPrefix) }
+
+        let service = RcloneService(configURL: config, binaries: binaries, configurationSession: session)
+        await service.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        do {
+            try await service.configCreate(name: "leaky", type: "sftp", parameters: ["host": "h"], obscure: true)
+            Issue.record("Expected an HTTP failure from config/create")
+        } catch {
+            #expect(error.localizedDescription.contains("HTTP 422 for config/create"))
+            #expect(!error.localizedDescription.contains("hunter2"))
         }
     }
 

@@ -71,22 +71,34 @@ final class ProcessWaiter: @unchecked Sendable {
 
     /// Suspends until the process exits; returns its exit status.
     func exitStatus() async -> Int32 {
-        lock.lock()
-        if exited {
-            let st = status
-            lock.unlock()
-            return st
-        }
-        lock.unlock()
-
+        // Fast path: already exited. The lock lives in a synchronous
+        // helper because NSLock.lock() inside an async function is the
+        // Swift 6 "unavailable from asynchronous contexts" error; a
+        // scoped synchronous helper is the async-safe pattern.
+        if let st = fastExitStatus() { return st }
         return await withCheckedContinuation { (cont: CheckedContinuation<Int32, Never>) in
-            lock.lock()
-            defer { lock.unlock() }
-            if exited {
-                cont.resume(returning: status)
-            } else {
-                waiters.append(cont)
-            }
+            registerWaiter(cont)
+        }
+    }
+
+    /// Synchronous locked read of the exit status, if the process has
+    /// already exited.
+    private func fastExitStatus() -> Int32? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard exited else { return nil }
+        return status
+    }
+
+    /// Synchronous locked waiter registration; resumes immediately if
+    /// the process exited between the fast-path check and here.
+    private func registerWaiter(_ cont: CheckedContinuation<Int32, Never>) {
+        lock.lock()
+        defer { lock.unlock() }
+        if exited {
+            cont.resume(returning: status)
+        } else {
+            waiters.append(cont)
         }
     }
 }
