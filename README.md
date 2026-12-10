@@ -40,8 +40,8 @@
 - **Free and unlimited.** No drive limits, no feature gates, no trial.
   Every feature works. Free forever.
 - **5 wizard providers, 40+ services** (Google Drive, OneDrive,
-  Dropbox, S3-compatible covering 37 services including AWS, Cloudflare
-  R2, and Wasabi, plus SFTP for any SSH server). 60+ more rclone
+  Dropbox, S3-compatible covering 30+ services including AWS, Cloudflare
+  R2, and Wasabi, plus SFTP for any SSH server). 56 more rclone
   backends work via manual rclone.conf configuration
 - **Multiple accounts per provider** - two Google Drives on one Mac
 - **Safe unmount** - waits for rclone's upload queue to drain before
@@ -61,17 +61,17 @@
 | | OpenMount | Mountain Duck | ExpanDrive | CloudMounter |
 |---|---|---|---|---|
 | Price | **Free** | $49 + paid upgrades | Free (limited) | $29-74 |
-| Drives | **Unlimited** | Unlimited | Limited | Limited |
-| Providers | **5 wizard (40+ services via S3) + 60 via rclone.conf** | ~12 | ~15 | ~12 |
+| Drives | **Unlimited** | Unlimited | ✓ | Limited |
+| Providers | **5 wizard (30+ services via S3) + 56 via rclone.conf** | ~12 | ~15 | ~12 |
 | Multi-account per provider | **✓** | ✗ | ✗ | ✗ |
 | Safe unmount w/ upload drain | **✓ visible + bounded** | - | - | - |
 | Mounts survive app restart | **✓ with full control** | ✗ | ✗ | ✗ |
 | Open source | **✓ MIT** | ✗ | ✗ | ✗ |
 | Test coverage | **100% line coverage, CI-gated** | ? | ? | ? |
-| Offline sync | - | ✓ | ✓ | ✓ |
-| Local-disk engine | - | ✗ | ✗ | ✗ |
+| Offline sync | No | ✓ | ✓ | ✓ |
+| Local-disk engine | No | ✗ | ✗ | ✗ |
 | macOS | ✓ | ✓ | ✓ | ✓ |
-| Windows | - | ✓ | ✓ | ✓ |
+| Windows | No | ✓ | ✓ | ✓ |
 | Kext required | **No** | No | No | Optional |
 
 *Honest methodology: "-" means not documented by the vendor, not
@@ -138,7 +138,7 @@ Contributions merge with authorship preserved - see
 ## Requirements
 
 - macOS 13+ (Ventura or later)
-- Apple Silicon or Intel
+- Apple Silicon or Intel (universal binary)
 - rclone (installed automatically on first launch, or via brew)
 
 ## Security

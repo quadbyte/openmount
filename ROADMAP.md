@@ -1,6 +1,6 @@
 # OpenMount Roadmap
 
-## Shipped (v0.4.2, December 2026)
+## Shipped (v0.5.0, December 2026)
 
 - ✅ NFS engine: kext-less, branded `OpenMount:` server name
 - ✅ FUSE engine: opt-in for macFUSE/FUSE-T users
@@ -23,6 +23,7 @@
   rules with a CI audit gate
 - ✅ 100% line coverage gate, CI-enforced
 - ✅ Homebrew distribution (brew install --cask sulthonzh/tap/openmount)
+- ✅ Universal binary (arm64 + x86_64, one download every Mac)
 
 ## Fork capabilities (in-repo, shippable only by signing forks)
 
