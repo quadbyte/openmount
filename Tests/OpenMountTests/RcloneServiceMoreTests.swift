@@ -1161,12 +1161,12 @@ struct RcloneServiceMoreTests {
         let drive = makeDrive(fx)
         let configPath = fx.root.appendingPathComponent("rclone.conf").path
         let fakeRclonePath = fx.root.appendingPathComponent("fake-rclone").path
-        let signature = RcloneService.processSignature(drive: drive)
+        let logToken = RcloneService.processSignature(drive: drive)
         let binaries = fx.fakeBinaries(["pgrep": """
         #!/bin/bash
-        echo "4000001 \(fakeRclonePath) --config \(configPath) nfsmount \(signature) Test Drive --read-only"
-        echo "4000002 \(fakeRclonePath) --config /elsewhere/rclone.conf nfsmount \(signature) Test Drive"
-        echo "4000003 \(fakeRclonePath) --config \(configPath) nfsmount gdrive: \(drive.mountPath) --vfs-cache-mode writes"
+        echo "4000001 \(fakeRclonePath) --config \(configPath) serve nfs \(drive.mountedRemote) --log-file \(fx.root.path)/logs/\(logToken) --addr 127.0.0.1:0"
+        echo "4000002 \(fakeRclonePath) --config /elsewhere/rclone.conf serve nfs \(drive.mountedRemote) --log-file \(fx.root.path)/logs/\(logToken)"
+        echo "4000003 \(fakeRclonePath) --config \(configPath) nfsmount otherremote: \(drive.mountPath) --log-file someother.log --vfs-cache-mode writes"
         echo "not-a-pid garbage line"
         """])
         let service = RcloneService(
@@ -1175,5 +1175,35 @@ struct RcloneServiceMoreTests {
         )
         let pids = await service.findRclonePids(drive: drive)
         #expect(pids == [4000001])
+    }
+
+    /// The former KNOWN LIMITATION, closed: two drives sharing one
+    /// remote and subfolder each match only their own process, so an
+    /// eject or reclaim can never kill the other drive's live rclone.
+    @MainActor
+    @Test func findRclonePidsNeverCrossMatchesTwoDrivesSharingARemote() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let driveA = CloudDrive(
+            name: "Drive A", remoteName: "gdrive", provider: .googleDrive,
+            mountPath: fx.root.appendingPathComponent("Drive A").path)
+        let driveB = CloudDrive(
+            name: "Drive B", remoteName: "gdrive", provider: .googleDrive,
+            mountPath: fx.root.appendingPathComponent("Drive B").path)
+        let configPath = fx.root.appendingPathComponent("rclone.conf").path
+        let fakeRclonePath = fx.root.appendingPathComponent("fake-rclone").path
+        let binaries = fx.fakeBinaries(["pgrep": """
+        #!/bin/bash
+        echo "4000001 \(fakeRclonePath) --config \(configPath) serve nfs gdrive: --log-file \(fx.root.path)/logs/\(driveA.id.uuidString).log"
+        echo "4000002 \(fakeRclonePath) --config \(configPath) serve nfs gdrive: --log-file \(fx.root.path)/logs/\(driveB.id.uuidString).log"
+        """])
+        let service = RcloneService(
+            configURL: URL(fileURLWithPath: configPath),
+            binaries: binaries
+        )
+        let pidsA = await service.findRclonePids(drive: driveA)
+        let pidsB = await service.findRclonePids(drive: driveB)
+        #expect(pidsA == [4000001])
+        #expect(pidsB == [4000002])
     }
 }
