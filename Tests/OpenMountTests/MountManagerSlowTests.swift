@@ -516,6 +516,9 @@ struct MountManagerSlowTests {
         await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
         store.upsert(drive)
         await manager.mount(drive)
+        // Wait for the stats poller's immediate first tick to finish so it is
+        // parked on its 20 s sleep and cannot race unmount's drain entry.
+        _ = await waitFor(30) { manager.runtime(for: drive.id).cacheBytes != nil }
         return (manager, drive)
     }
 
@@ -556,7 +559,10 @@ struct MountManagerSlowTests {
         #expect(manager.phase(for: drive.id) == .mounted)
 
         let unmountTask = Task { await manager.unmount(drive) }
-        let observed = await waitFor(30) { manager.runtime(for: drive.id).uploadsPending == 3 }
+        let observed = await waitFor(30) {
+            manager.phase(for: drive.id) == .unmounting
+                && manager.runtime(for: drive.id).uploadsPending == 3
+        }
         #expect(observed)
         // While the drain waits, the volume teardown has not started: the
         // phase is mid-unmount and the fake diskutil never ran.
@@ -587,7 +593,10 @@ struct MountManagerSlowTests {
         #expect(manager.phase(for: drive.id) == .mounted)
 
         let unmountTask = Task { await manager.unmount(drive, drainDeadline: 2) }
-        let observed = await waitFor(30) { manager.runtime(for: drive.id).uploadsPending == 7 }
+        let observed = await waitFor(30) {
+            manager.phase(for: drive.id) == .unmounting
+                && manager.runtime(for: drive.id).uploadsPending == 7
+        }
         #expect(observed)
         #expect(manager.phase(for: drive.id) == .unmounting)
         #expect(!flagExists(fx, "unmounted-flag"))
@@ -609,9 +618,13 @@ struct MountManagerSlowTests {
             fx, port: 47894, body: statsBody(uploadsQueued: 5, uploadsInProgress: 2)
         )
         #expect(manager.phase(for: drive.id) == .mounted)
+        manager.drainPollIntervalNanoseconds = 50_000_000
 
         let unmountTask = Task { await manager.unmount(drive, drainDeadline: 30) }
-        let observed = await waitFor(30) { manager.runtime(for: drive.id).uploadsPending == 7 }
+        let observed = await waitFor(30) {
+            manager.phase(for: drive.id) == .unmounting
+                && manager.runtime(for: drive.id).uploadsPending == 7
+        }
         #expect(observed)
 
         manager.skipUploadDrain(for: drive.id)
@@ -657,9 +670,13 @@ struct MountManagerSlowTests {
             fx, port: 47896, body: statsBody(uploadsQueued: 4, uploadsInProgress: 0)
         )
         #expect(manager.phase(for: drive.id) == .mounted)
+        manager.drainPollIntervalNanoseconds = 50_000_000
 
         let unmountTask = Task { await manager.unmount(drive, drainDeadline: 30) }
-        let observed = await waitFor(30) { manager.runtime(for: drive.id).uploadsPending == 4 }
+        let observed = await waitFor(30) {
+            manager.phase(for: drive.id) == .unmounting
+                && manager.runtime(for: drive.id).uploadsPending == 4
+        }
         #expect(observed)
 
         // The RC server dies mid-drain: stop waiting (usually rclone is
@@ -688,7 +705,10 @@ struct MountManagerSlowTests {
         #expect(manager.uploadDrainSkips.contains(drive.id))
 
         let unmountTask = Task { await manager.unmount(drive, drainDeadline: 2) }
-        let observed = await waitFor(30) { manager.runtime(for: drive.id).uploadsPending == 5 }
+        let observed = await waitFor(30) {
+            manager.phase(for: drive.id) == .unmounting
+                && manager.runtime(for: drive.id).uploadsPending == 5
+        }
         #expect(observed)
         await unmountTask.value
         #expect(manager.phase(for: drive.id) == .unmounted)

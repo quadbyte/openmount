@@ -1,7 +1,7 @@
 # ADR 0001: Defer Keychain-backed secrets
 
-Status: deferred (2026-11-30). Revisit when OpenMount has a paying or
-widely deployed audience, or when a security review requires it.
+Status: deferred (2026-11-30). Revisit when OpenMount has a widely
+deployed audience, or when a security review requires it.
 
 ## Context
 

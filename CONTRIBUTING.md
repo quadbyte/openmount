@@ -49,23 +49,33 @@ never appear on the contribution graph.
 **PR guidelines**:
 - One topic per PR (don't mix a feature and a refactor)
 - Every changed line traces to the PR's purpose
-- Tests are colocated: `YourFile.swift` + `YourFileTests.swift`
-- No `as any`, `@ts-ignore`, or type escapes (it's Swift, but the
-  principle applies: no silencing the compiler)
+- Tests live in `Tests/OpenMountTests/` using Swift Testing and the
+  `#if canImport(OpenMount)` import guard; register new test files in
+  `scripts/test.sh` and new source files in `scripts/build.sh`,
+  `scripts/test.sh`, `scripts/e2e.sh`, and `Package.swift`
+- No force unwraps (`!`), force casts (`as!`), or compiler-warning
+  silencing; `./scripts/build.sh release` must compile with zero
+  warnings in Swift 5 mode
 - The test suite must stay green; if your change breaks a test,
   either your change or the test is wrong - fix it before pushing
 
 ### Code style
 
-- Swift 5, functional components, typed properties
-- Named exports only
-- Logic in `Services/`, state in `Models/`, views in `Views/`
-- Tests colocated with the source file
+- Swift 5 mode, typed properties, value types where appropriate,
+  explicit dependency injection per `ARCHITECTURE.md`
+- Layout under `Sources/OpenMountCore/`: `Services/` for logic,
+  `Models/` for state and types, `Persistence/` for config storage,
+  `Views/` for SwiftUI views
+- All user-facing view copy lives in `Sources/OpenMountCore/Views/UIStrings.swift`
+  (enforced by `scripts/check-ui-strings.py`)
+- Tests live in `Tests/OpenMountTests/` (Swift Testing,
+  `#if canImport(OpenMount)`), enforcing 100% line coverage via
+  `./scripts/test.sh`
 
 ## Contributor perks
 
-- Merged PR → your name in the changelog
-- Significant contribution → named in the README footer
+- Merged PR -> your name in the changelog
+- Significant contribution -> named in the README footer
 
 ## Questions?
 

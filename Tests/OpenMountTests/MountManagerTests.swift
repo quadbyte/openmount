@@ -1368,19 +1368,20 @@ struct MountManagerTests {
         #expect(manager.phase(for: drive.id) == .mounted)
 
         // Death strictly AFTER the mount: set the flag now.
+        // Generous window: installExitWatcher runs the full subprocess-bound
+        // cleanup chain (rclone exit, isMounted probe, force diskutil unmount)
+        // BEFORE setFailed flips phase.isFailure, which can land late under load.
         writeFlag(fx, "die-flag")
-        let failed = await waitFor(10) { manager.phase(for: drive.id).isFailure }
+        let failed = await waitFor(30) { manager.phase(for: drive.id).isFailure }
         #expect(failed)
         let message = failedMessage(manager.phase(for: drive.id))
         #expect(message?.contains("rclone exited unexpectedly (code 3)") == true)
         #expect(message?.contains("was unmounted") == true)
-        // The watcher force-cleaned the stale table entry; poll for it.
-        // Generous window: the cleanup chain (watcher resume, isMounted
-        // probe, diskutil spawn) is subprocess-bound and lands late under
-        // back-to-back local load (CI's single-run regime never needs it).
-        let cleaned = await waitFor(30) {
-            !FileManager.default.fileExists(atPath: fx.root.appendingPathComponent("mounted-Self Dying").path)
-        }
+        // By the time setFailed runs, the force-unmount subprocess has
+        // already removed the stale mount-table flag.
+        let cleaned = !FileManager.default.fileExists(
+            atPath: fx.root.appendingPathComponent("mounted-Self Dying").path
+        )
         #expect(cleaned)
     }
 

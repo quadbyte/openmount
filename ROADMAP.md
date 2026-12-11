@@ -46,20 +46,15 @@
 From real-world heavy usage (issue #10, by the contributor whose
 folder-refresh action shipped in #15):
 
-- ✅ Writeback queue view - "Show Upload Queue..." on the drive row:
-  the pending count plus per-file retries and failures parsed from
-  the drive's rclone log (redaction-filtered), visible while mounted
-  and during the drain-before-eject wait
 - 🔜 (optional) Batch upload comparison - spot missing files and
   size mismatches between a local and a remote folder. The interim
   path works today: `rclone check <local> <mounted> --combined -`
   (see the README FAQ)
-- ✅ Finder "Refresh with OpenMount" context menu - the FinderSync
-  extension (universal, embedded, sandboxed) plus the app-side observer
 
 Already shipped from the same list: safe unmount with drain, pending
 upload counts, row density, Edit Drive in place, per-folder refresh
-(#15), and the staged mount timer with the 180 s ceiling.
+(#15), the staged mount timer with the 180 s ceiling, the upload queue
+view, and the Finder "Refresh with OpenMount" context menu.
 
 ## Not planned
 
