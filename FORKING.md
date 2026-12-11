@@ -72,6 +72,13 @@ itself: its expectation reads the catalog or `Brand`.
   `Packaging/fskit/Info.plist`). It is an experimental, separately
   compiled module with its own constants (`openmount.fs`, personality
   names, container UUID). If you ship it, update its constants by hand.
+- **The FinderSync extension's runtime identity** - the appex bundle ID
+  (`org.openmount.app.FinderSync` upstream) IS stamped from
+  `bundleIdentifier` by `scripts/build-findersync.sh`, but the
+  distributed-notification name the extension posts and the matching
+  observer constant in `MountManager` are literal strings; a fork that
+  changes the bundle ID should update the notification name pair to
+  stay self-consistent.
 - **`OM_CONFIG_*` environment variables and rclone's `openmount-` style
   cache-dir prefixes** - internal plumbing, invisible to users.
 
