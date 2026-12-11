@@ -45,6 +45,87 @@ struct ParsingTests {
         #expect(RcloneService.parseNFSPort(line: "NOTICE: Serving remote control on http://127.0.0.1:64702/") == nil)
     }
 
+    // MARK: Transfer events (the upload queue's data source)
+
+    @Test func transferEventParsesRetryLine() {
+        let line = "2026/12/11 07:30:00 NOTICE: docs/report.bin: Failed to copy: googleapi: Error 403: Rate Limit Exceeded. Retrying 2/10 in 30s"
+        let events = TransferEventParser.parse([line])
+        #expect(events.count == 1)
+        #expect(events[0].file == "docs/report.bin")
+        #expect(events[0].kind == .retrying(attempt: 2, maxAttempts: 10, nextIn: "30s"))
+        #expect(events[0].statusLabel == "Retrying 2/10 in 30s")
+        #expect(events[0].message.contains("Rate Limit"))
+        #expect(events[0].raw == line)
+    }
+
+    @Test func transferEventParsesWritebackFailure() {
+        // The writeback queue's own format; ERROR pads differently from
+        // NOTICE (a space before the colon).
+        let line = "2026/12/11 07:31:00 ERROR : docs/report.bin: Writeback failed: context canceled"
+        let events = TransferEventParser.parse([line])
+        #expect(events.count == 1)
+        #expect(events[0].file == "docs/report.bin")
+        #expect(events[0].kind == .failed)
+        #expect(events[0].statusLabel == "Failed")
+        #expect(events[0].message == "context canceled")
+    }
+
+    @Test func transferEventParsesFailureWithoutRetry() {
+        let line = "2026/12/11 07:32:00 NOTICE: photos/img.jpg: Failed to upload: 599"
+        let events = TransferEventParser.parse([line])
+        #expect(events.count == 1)
+        #expect(events[0].kind == .failed)
+        #expect(events[0].file == "photos/img.jpg")
+    }
+
+    @Test func transferEventParsesCancelledUpload() {
+        let events = TransferEventParser.parse([
+            "2026/12/11 07:33:00 NOTICE: Cancelling upload docs/report.bin",
+            "2026/12/11 07:33:00 DEBUG : cancelling writeback (uploading docs/other.bin)",
+        ])
+        #expect(events.count == 2)
+        #expect(events[0].kind == .cancelled)
+        #expect(events[0].file == "docs/report.bin")
+        #expect(events[1].kind == .cancelled)
+        #expect(events[1].file == "docs/other.bin")
+        // The cancelled status label and the Identifiable id (the raw
+        // line) both render in the queue sheet.
+        #expect(events[0].statusLabel == "Cancelled")
+        #expect(events[0].id == "2026/12/11 07:33:00 NOTICE: Cancelling upload docs/report.bin")
+    }
+
+    @Test func transferEventKeepsTheFsPrefixWhenRcloneLogsOne() {
+        let line = "2026/12/11 07:34:00 NOTICE: Google drive root 'backup': file.bin: Failed to copy: quota exceeded"
+        let events = TransferEventParser.parse([line])
+        #expect(events.count == 1)
+        // Honest display: whatever rclone logged before the failure verb.
+        #expect(events[0].file == "Google drive root 'backup': file.bin")
+        #expect(events[0].message == "quota exceeded")
+    }
+
+    @Test func transferEventSkipsNonMatchingAndUnsafeLines() {
+        let events = TransferEventParser.parse([
+            "2026/12/11 07:35:00 INFO  : vfs cache: cleaning cache",
+            "totally unrelated line",
+            "2026/12/11 07:35:10 NOTICE: file.bin: Failed to copy: access_token=ya29.abc leaked",
+        ])
+        #expect(events.isEmpty)
+    }
+
+    @Test func transferEventParsesManyLinesInOrder() {
+        let events = TransferEventParser.parse([
+            "2026/12/11 07:36:00 NOTICE: a.bin: Failed to copy: err1. Retrying 1/10 in 5s",
+            "2026/12/11 07:36:10 NOTICE: a.bin: Failed to copy: err2. Retrying 2/10 in 10s",
+            "2026/12/11 07:36:30 NOTICE: a.bin: Failed to copy: err3",
+        ])
+        #expect(events.count == 3)
+        #expect(events.map(\.kind) == [
+            .retrying(attempt: 1, maxAttempts: 10, nextIn: "5s"),
+            .retrying(attempt: 2, maxAttempts: 10, nextIn: "10s"),
+            .failed,
+        ])
+    }
+
     // MARK: authorize token
 
     @Test func parseAuthorizeTokenFromDocumentedFormat() {

@@ -19,6 +19,7 @@ CORE_SOURCES=(
     Sources/OpenMountCore/Models/MountConfig.swift
     Sources/OpenMountCore/Models/ProviderCatalog.swift
     Sources/OpenMountCore/Models/MountState.swift
+    Sources/OpenMountCore/Models/TransferEvent.swift
     Sources/OpenMountCore/Persistence/ConfigStore.swift
     Sources/OpenMountCore/Services/Shell.swift
     Sources/OpenMountCore/Services/SystemBinaries.swift

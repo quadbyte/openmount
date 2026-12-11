@@ -209,6 +209,7 @@ struct DriveRow: View {
     var onEditDrive: ((CloudDrive) -> Void)?
     private let pickRefreshFolder: (CloudDrive) -> URL?
     @State private var showLog = false
+    @State private var showQueue = false
     @State private var confirmRemoval = false
 
     init(
@@ -311,6 +312,10 @@ struct DriveRow: View {
             if case .failed = runtime.phase {
                 Button(UIStrings.showErrorLog) { showLog = true }
             }
+            if runtime.phase == .mounted || runtime.phase == .unmounting {
+                Button("Show Upload Queue...") { showQueue = true }
+                    .help("Pending uploads, retries, and failures from this drive's log")
+            }
             if runtime.phase == .mounted {
                 Button(UIStrings.refreshFolder) {
                     chooseFolderToRefresh()
@@ -332,6 +337,7 @@ struct DriveRow: View {
             .disabled(runtime.phase == .mounted || runtime.phase.isBusy)
         }
         .sheet(isPresented: $showLog, content: makeErrorLogSheet)
+        .sheet(isPresented: $showQueue, content: makeQueueSheet)
         .alert(UIStrings.removeDriveTitle(drive.name), isPresented: $confirmRemoval) {
             Button(UIStrings.confirmRemoval, role: .destructive) {
                 Task {
@@ -359,6 +365,10 @@ struct DriveRow: View {
 
     func makeErrorLogSheet() -> LogSheet {
         LogSheet(drive: drive, runtime: runtime, mounts: mounts)
+    }
+
+    func makeQueueSheet() -> QueueSheet {
+        QueueSheet(drive: drive, runtime: runtime)
     }
 
     private func chooseFolderToRefresh() {

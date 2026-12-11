@@ -67,6 +67,7 @@ enum UIStrings {
     static let editDrive = LocalizedStringKey("Edit Drive...")
     static let editDriveHelp = LocalizedStringKey("Change this drive's name, folder, engine, cache, or schedule without removing it")
     static let fixSignInHelp = LocalizedStringKey("Opens the provider's sign-in page again and stores the fresh token for this account, then remounts")
+    static let showUploadQueue = LocalizedStringKey("Show Upload Queue...")
     static let stopWaitingHelp = LocalizedStringKey("Ends the upload drain at its next check; the unmount then proceeds with the pending uploads aborted")
     static let networkOfflineBanner = "Network offline - drives may be unresponsive"
     static let refreshFoldersHint = "Eject and remount this drive in \(Brand.appName) to refresh folders."
@@ -353,6 +354,9 @@ enum UIStrings {
     static let copy = LocalizedStringKey("Copy")
     static let retryMount = LocalizedStringKey("Retry Mount")
     static let close = LocalizedStringKey("Close")
+    static let noUploadsPending = LocalizedStringKey("No uploads pending")
+    static let noQueueEvents = LocalizedStringKey("No upload retries or failures in the recent log.")
+    static let uploads = "Uploads"
     static func engineTag(_ backend: ResolvedBackend) -> LocalizedStringKey {
         "· \(backend == .fuse ? "FUSE" : "NFS")"
     }

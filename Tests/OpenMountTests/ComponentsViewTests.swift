@@ -192,6 +192,69 @@ struct ComponentsViewTests {
         close?.tap()
     }
 
+    // MARK: - QueueSheet
+
+    @Test func queueSheetShowsPendingCountAndEvents() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let drive = makeDrive(fx)
+        var runtime = DriveRuntime()
+        runtime.uploadsPending = 3
+        runtime.logTail = [
+            "2026/12/11 07:30:00 NOTICE: docs/report.bin: Failed to copy: rate limited. Retrying 2/10 in 30s",
+            "2026/12/11 07:31:00 ERROR : docs/other.bin: Writeback failed: context canceled",
+            "2026/12/11 07:32:00 INFO  : unrelated line",
+        ]
+
+        let view = QueueSheet(drive: drive, runtime: runtime)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains("Uploads - Test Drive"))
+        #expect(texts.contains("uploading 3"))
+        #expect(texts.contains("uploads pending in the writeback queue"))
+        // Event rows are deferred ForEach content; materialize them with
+        // exact types (the ProviderCard pattern).
+        let rows = ViewProbe.forEachRows(
+            in: view.body, data: [TransferEvent].self, id: String.self, as: QueueEventRow.self
+        )
+        #expect(rows.count == 2)
+        var rowTexts: [String] = []
+        for row in rows {
+            guard let rowView = row as? any View else { continue }
+            rowTexts += allTexts(in: rowView.body)
+        }
+        #expect(rowTexts.contains("Retrying 2/10 in 30s"))
+        #expect(rowTexts.contains("docs/report.bin"))
+        #expect(rowTexts.contains("docs/other.bin"))
+        #expect(rowTexts.contains("rate limited"))
+        #expect(rowTexts.contains("context canceled"))
+        // The unrelated INFO line never becomes an event row.
+        #expect(!rowTexts.contains(where: { $0.contains("unrelated line") }))
+        let close = ViewProbe.buttons(in: view.body).first { $0.labelText == "Close" }
+        #expect(close != nil)
+    }
+
+    @Test func queueSheetEmptyStateRendersBothVariants() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let drive = makeDrive(fx)
+
+        // No pending uploads, no events.
+        var runtime = DriveRuntime()
+        let idle = allTexts(in: QueueSheet(drive: drive, runtime: runtime).body)
+        #expect(idle.contains("No uploads pending"))
+        #expect(idle.contains("No upload retries or failures in the recent log."))
+
+        // Pending uploads but no events (the queue is working quietly).
+        runtime.uploadsPending = 1
+        let busy = allTexts(in: QueueSheet(drive: drive, runtime: runtime).body)
+        #expect(busy.contains("uploading 1"))
+        #expect(busy.contains("upload pending in the writeback queue"))
+        // Redaction blocks a token-shaped line from becoming an event.
+        runtime.logTail = ["NOTICE: f: Failed to copy: access_token=zzz"]
+        let redacted = allTexts(in: QueueSheet(drive: drive, runtime: runtime).body)
+        #expect(!redacted.contains("access_token"))
+    }
+
     // MARK: - ProviderCard
 
     @Test func providerCardRendersSelectedAndUnselectedAndInvokesAction() {

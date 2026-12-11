@@ -27,6 +27,18 @@ struct AddConnectionViewTests {
         #expect(WizardState.stepSequence == WizardState.Step.allCases)
     }
 
+    @Test func uiStringsAreNonEmpty() {
+        #expect(!UIStrings.mounted.displayString.isEmpty)
+        #expect(!UIStrings.unmounted.displayString.isEmpty)
+        #expect(!UIStrings.addConnection.displayString.isEmpty)
+        #expect(!UIStrings.accountMissing.displayString.isEmpty)
+        #expect(UIStrings.errorMessage("disk full").displayString == "Error: disk full")
+        #expect(!UIStrings.showUploadQueue.displayString.isEmpty)
+        #expect(!UIStrings.noUploadsPending.displayString.isEmpty)
+        #expect(!UIStrings.noQueueEvents.displayString.isEmpty)
+        #expect(!UIStrings.uploads.isEmpty)
+    }
+
     // MARK: - Mirror helpers
 
     /// Generous default: the wizard's task continuations lag the tap by
