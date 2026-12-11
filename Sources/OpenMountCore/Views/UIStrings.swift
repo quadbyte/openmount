@@ -61,6 +61,46 @@ enum UIStrings {
     static let removeDrive = LocalizedStringKey("Remove Drive...")
     static let confirmRemoval = LocalizedStringKey("Remove")
     static let removeFromCloudOnly = LocalizedStringKey("This deletes the connection settings (rclone remote). Files already uploaded to the cloud are untouched.")
+    static let addCloudDrive = LocalizedStringKey("Add a cloud drive")
+    static let rcloneNotInstalled = LocalizedStringKey("rclone is not installed")
+    static let encryptedWithCrypt = LocalizedStringKey("Encrypted with rclone crypt")
+    static let editDrive = LocalizedStringKey("Edit Drive...")
+    static let editDriveHelp = LocalizedStringKey("Change this drive's name, folder, engine, cache, or schedule without removing it")
+    static let fixSignInHelp = LocalizedStringKey("Opens the provider's sign-in page again and stores the fresh token for this account, then remounts")
+    static let stopWaitingHelp = LocalizedStringKey("Ends the upload drain at its next check; the unmount then proceeds with the pending uploads aborted")
+    static let networkOfflineBanner = "Network offline - drives may be unresponsive"
+    static let refreshFoldersHint = "Eject and remount this drive in \(Brand.appName) to refresh folders."
+    static let refreshFolderPanelMessage = "Choose a folder to reload its listing from the server."
+    static let refreshFolderPrompt = "Refresh"
+    static let aboutMenuTitle = "About \(Brand.appName)"
+    static let quitMenuTitle = "Quit \(Brand.appName)"
+    static let newConnectionWindowTitle = "New Connection"
+    static let settingsWindowTitle = "\(Brand.appName) Settings"
+    static let onboardingWindowTitle = "Get Started"
+
+    static func rcloneProblem(_ message: String) -> String {
+        "rclone problem: \(message)"
+    }
+
+    static func mountedRatio(_ mountedCount: Int, _ total: Int) -> LocalizedStringKey {
+        "\(mountedCount)/\(total) mounted"
+    }
+
+    static func vfsCacheUsage(_ size: String) -> LocalizedStringKey {
+        "VFS cache \(size)"
+    }
+
+    static func removeDriveTitle(_ name: String) -> LocalizedStringKey {
+        "Remove \(name)?"
+    }
+
+    static func accountKeptExplanation(_ others: Int) -> LocalizedStringKey {
+        "Only this drive is removed; the account's sign-in is kept because \(others) other drive\(others == 1 ? "" : "s") still use\(others == 1 ? "s" : "") it. Files already uploaded to the cloud are untouched."
+    }
+
+    static func refreshFolderPanelTitle(_ drive: String) -> String {
+        "Refresh a Folder on \(drive)"
+    }
 
     // MARK: - Add connection (AddConnectionView)
 

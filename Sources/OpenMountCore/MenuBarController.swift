@@ -98,9 +98,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func showMenu() {
         let menu = NSMenu()
-        menu.addItem(withTitle: "About \(Brand.appName)", action: #selector(showAbout), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.aboutMenuTitle, action: #selector(showAbout), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit \(Brand.appName)", action: #selector(quit), keyEquivalent: "q")
+        menu.addItem(withTitle: UIStrings.quitMenuTitle, action: #selector(quit), keyEquivalent: "q")
         for item in menu.items {
             item.target = self
         }
