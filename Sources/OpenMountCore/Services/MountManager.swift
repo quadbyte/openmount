@@ -64,6 +64,8 @@ final class MountManager: ObservableObject {
     var mountWaitTimeout: TimeInterval = TimeInterval(Brand.defaultMountWaitSeconds)
     /// Tick interval for updating mountingElapsedSeconds while mounting.
     var mountingTickIntervalNanoseconds: UInt64 = 1_000_000_000
+    /// Poll interval between vfs/stats checks during unmount upload drain.
+    var drainPollIntervalNanoseconds: UInt64 = 1_000_000_000
     /// The server name for NFS mount specs: "OpenMount" when the hosts
     /// alias is (or becomes) available, "localhost" otherwise. Resolved
     /// once per app session - the alias ensure shows at most one admin
@@ -412,6 +414,9 @@ final class MountManager: ObservableObject {
     /// observed).
     private func drainPendingUploads(for drive: CloudDrive, deadline: TimeInterval) async -> Int {
         let id = drive.id
+        // A stale tap from an earlier drain must never short-circuit this
+        // one; clear synchronously on drain entry before the first await.
+        uploadDrainSkips.remove(id)
         guard let port = runtime(for: id).rcPort, let creds = rcCredentials[id],
               let client = rcClientFactory(port, creds),
               let pending = await client.stats()?.pendingUploads else {
@@ -419,9 +424,6 @@ final class MountManager: ObservableObject {
             return 0
         }
         guard pending > 0 else { return 0 }
-        // A stale tap from an earlier drain must never short-circuit this
-        // one; the flag is only meaningful once a drain is running.
-        uploadDrainSkips.remove(id)
         let initialTail = currentLogTail(for: id)
         updateRuntime(id) {
             $0.uploadsPending = pending
@@ -434,7 +436,7 @@ final class MountManager: ObservableObject {
         var remaining = pending
         let limit = Date().addingTimeInterval(deadline)
         while remaining > 0, Date() < limit, !uploadDrainSkips.contains(id) {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? await Task.sleep(nanoseconds: drainPollIntervalNanoseconds)
             guard let stats = await client.stats(), let pending = stats.pendingUploads else { break }
             remaining = pending
             let tickTail = currentLogTail(for: id)

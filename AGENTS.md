@@ -47,16 +47,12 @@ The rules, in force since:
 - Follow ARCHITECTURE.md (the 8 design rules) and the coding
   standards in CONTRIBUTING.md. Test files use the
   `#if canImport(OpenMount)` import guard (single-module harness).
-- Known flaky tests (documented, queued for deflaking - do not
-  debug them as regressions before checking the signature):
-  `saveWithCryptPersistsTheOverlaySettings` (15 s waitFor budget on
-  loaded runners), `skipUploadDrainEndsTheWaitAndProceeds` (40 s drain
-  timing on loaded runners), and
-  `exitWatcherCleansUpAndForceUnmountsWhenRcloneDiesOnItsOwn` (30 s
-  subprocess-bound cleanup poll; flaked once on the release workflow's
-  loaded runner 2026-12-11 while the same commit passed PR CI minutes
-  earlier - rerun was green). A red CI run naming one of these three is
-  a re-run candidate; anything else is real.
+- Known flaky tests: none (the three historical flakes -
+  `saveWithCryptPersistsTheOverlaySettings`,
+  `skipUploadDrainEndsTheWaitAndProceeds`, and
+  `exitWatcherCleansUpAndForceUnmountsWhenRcloneDiesOnItsOwn` - have
+  all been deflaked). Treat any red CI test failure as real and
+  investigate it before re-running.
 
 ## 3. Permanent stances (owner decisions)
 
