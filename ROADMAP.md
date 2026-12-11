@@ -46,9 +46,8 @@ folder-refresh action shipped in #15):
   size mismatches between a local and a remote folder. The interim
   path works today: `rclone check <local> <mounted> --combined -`
   (see the README FAQ)
-- 🔜 Finder "Refresh with OpenMount" context menu - the app-side
-  observer (distributed notifications) is in place; the sandboxed
-  FinderSync extension that posts the requests is the remaining piece
+- ✅ Finder "Refresh with OpenMount" context menu - the FinderSync
+  extension (universal, embedded, sandboxed) plus the app-side observer
 
 Already shipped from the same list: safe unmount with drain, pending
 upload counts, row density, Edit Drive in place, per-folder refresh

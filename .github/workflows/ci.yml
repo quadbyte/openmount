@@ -28,6 +28,14 @@ jobs:
           ./scripts/build.sh release
           ./scripts/test.sh
 
+      # The FinderSync extension is a separate appex binary built by its
+      # own script (like the FSKit extension); it is outside the test
+      # coverage gate, so PR CI must at least compile+sign it. Without
+      # this check, extension breakage surfaces only on release day,
+      # where the Makefile embed now hard-fails.
+      - name: FinderSync extension builds
+        run: ./scripts/build-findersync.sh
+
   # AGENTS.md rule 1: the attribution audit must pass after every
   # merge. Enforced here so the rule is a gate, not a habit.
   attribution-audit:
