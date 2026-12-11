@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 OpenMount contributors
 import Testing
 import Foundation
+import SwiftUI
 
 #if canImport(OpenMount)
 @testable import OpenMount
@@ -1697,5 +1698,309 @@ struct MountManagerTests {
         try await fuseManager.refreshFolder(fuseNested, on: fuseDrive)
         #expect(refreshDirs.snapshot() == ["Team/Sub"])
         await fuseManager.unmount(fuseDrive)
+    }
+
+    // MARK: - PR A runtime defect regressions
+
+    private func displayString(_ text: Text) -> String {
+        let key = ViewProbe.textString(text)
+        if !key.isEmpty { return key }
+        for child in Mirror(reflecting: text).children where child.label == "storage" {
+            for inner in Mirror(reflecting: child.value).children where inner.label == "verbatim" {
+                return inner.value as? String ?? ""
+            }
+        }
+        return key
+    }
+
+    private func queueRowTexts(in sheet: QueueSheet) -> [String] {
+        let rows = ViewProbe.forEachRows(
+            in: sheet.body, data: [TransferEvent].self, id: String.self, as: QueueEventRow.self
+        )
+        var out: [String] = []
+        for row in rows {
+            guard let rowView = row as? any View else { continue }
+            out += ViewProbe.findAll(rowView.body, of: Text.self).map(displayString)
+        }
+        return out
+    }
+
+    private func appendLog(_ text: String, to file: URL) {
+        if let fh = try? FileHandle(forWritingTo: file) {
+            fh.seekToEndOfFile()
+            fh.write(Data(text.utf8))
+            fh.closeFile()
+        }
+    }
+
+    @MainActor
+    @Test func queueSheetShowsLiveLogEventsForSpawnedMountAndDuringDrain() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let port = 49231
+        let statsURL = "http://127.0.0.1:\(port)/vfs/stats"
+        let quitURL = "http://127.0.0.1:\(port)/core/quit"
+        defer {
+            URLProtocolStub.removeResponse(for: statsURL)
+            URLProtocolStub.removeResponse(for: quitURL)
+        }
+        URLProtocolStub.setResponse(
+            (200, #"{"diskCache":{"bytesUsed":1024,"uploadsQueued":2,"uploadsInProgress":1},"inUse":1}"#),
+            for: statsURL
+        )
+        URLProtocolStub.setResponse((200, "{}"), for: quitURL)
+
+        let drive = makeDrive(fx, name: "Queue Live")
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            mountMode: .cooperative,
+            rcPort: port,
+            mountPath: drive.mountPath,
+            rcClientFactory: stubbedFactory
+        )
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+        let oauth = OAuthService()
+
+        await manager.mount(drive)
+        #expect(manager.phase(for: drive.id) == .mounted)
+        let statsReady = await waitFor(5) { manager.runtime(for: drive.id).uploadsPending == 3 }
+        #expect(statsReady)
+
+        // Append real rclone retry + failure lines while mounted.
+        let logFile = fx.root.appendingPathComponent("logs/\(drive.id.uuidString).log")
+        appendLog(
+            "\n2026/12/11 07:30:00 NOTICE: docs/report.bin: Failed to copy: rate limited. Retrying 2/10 in 30s\n" +
+            "2026/12/11 07:30:05 ERROR : docs/other.bin: Writeback failed: context canceled\n",
+            to: logFile
+        )
+
+        // Wait for LogFileTail to ingest the new lines, then tap Show Upload Queue...
+        let ingested = await waitFor(5) {
+            manager.refreshLogTail(for: drive.id)
+            return manager.runtime(for: drive.id).logTail.contains { $0.contains("docs/other.bin") }
+        }
+        #expect(ingested)
+
+        let row = DriveRow(
+            drive: drive,
+            runtime: DriveRuntime(phase: .mounted),
+            store: store,
+            mounts: manager,
+            oauth: oauth
+        )
+        let queueButton = ViewProbe.buttons(in: row.body).first {
+            $0.labelText == UIStrings.showUploadQueue.displayString
+        }
+        #expect(queueButton != nil)
+        queueButton?.tap()
+
+        let sheet = row.makeQueueSheet()
+        let sheetTexts = ViewProbe.texts(in: sheet.body)
+        #expect(sheetTexts.contains("uploading 3"))
+        let eventTexts = queueRowTexts(in: sheet)
+        #expect(eventTexts.contains("Retrying 2/10 in 30s"))
+        #expect(eventTexts.contains("docs/report.bin"))
+        #expect(eventTexts.contains("docs/other.bin"))
+        #expect(eventTexts.contains("rate limited"))
+        #expect(eventTexts.contains("context canceled"))
+
+        // While draining during unmount, new log lines flow into runtime.logTail on drain ticks.
+        let unmountTask = Task { await manager.unmount(drive, drainDeadline: 5) }
+        let draining = await waitFor(5) { manager.phase(for: drive.id) == .unmounting }
+        #expect(draining)
+
+        appendLog(
+            "2026/12/11 07:30:10 ERROR : docs/drain.bin: Writeback failed: quota exceeded\n",
+            to: logFile
+        )
+        let sawDrainLine = await waitFor(5) {
+            manager.runtime(for: drive.id).logTail.contains { $0.contains("docs/drain.bin") }
+        }
+        #expect(sawDrainLine)
+        #expect(queueRowTexts(in: row.makeQueueSheet()).contains("docs/drain.bin"))
+
+        manager.skipUploadDrain(for: drive.id)
+        await unmountTask.value
+        #expect(manager.phase(for: drive.id) == .unmounted)
+        #expect(manager.runtime(for: drive.id).logTail.isEmpty)
+    }
+
+    @MainActor
+    @Test func queueSheetShowsLogEventsForAdoptedMountOnAdoptionAndRefresh() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let port = 49232
+        let statsURL = "http://127.0.0.1:\(port)/vfs/stats"
+        let quitURL = "http://127.0.0.1:\(port)/core/quit"
+        defer {
+            URLProtocolStub.removeResponse(for: statsURL)
+            URLProtocolStub.removeResponse(for: quitURL)
+        }
+
+        let drive = makeDrive(fx, name: "Adopted Queue")
+        let (manager, _, store) = makeHarness(
+            fx,
+            mountPath: drive.mountPath,
+            extraScripts: [
+                "mount": mountTableScript(root: fx.root, entries: [("mounted-flag", normalized(drive.mountPath))]),
+                "pgrep": pgrepScript(lines: [
+                    "4000099 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Adopted Queue --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
+                ]),
+            ],
+            rcClientFactory: stubbedFactory
+        )
+        store.upsert(drive)
+        writeFlag(fx, "mounted-flag")
+        prepareAdoptionKit(fx, drive: drive, port: port)
+        URLProtocolStub.setResponse((200, "{}"), for: quitURL)
+
+        let logFile = fx.root.appendingPathComponent("logs/\(drive.id.uuidString).log")
+        appendLog(
+            "\n2026/12/11 07:31:00 NOTICE: adopted/first.bin: Failed to copy: temporary error. Retrying 1/10 in 10s\n",
+            to: logFile
+        )
+
+        await manager.reconcileAtLaunch()
+        #expect(manager.phase(for: drive.id) == .mounted)
+        #expect(manager.runtime(for: drive.id).logTail.contains { $0.contains("adopted/first.bin") })
+
+        let oauth = OAuthService()
+        let row = DriveRow(
+            drive: drive,
+            runtime: manager.runtime(for: drive.id),
+            store: store,
+            mounts: manager,
+            oauth: oauth
+        )
+        #expect(queueRowTexts(in: row.makeQueueSheet()).contains("adopted/first.bin"))
+
+        // Append a post-adoption event and tap Show Upload Queue... to refresh from disk.
+        appendLog(
+            "2026/12/11 07:31:05 ERROR : adopted/second.bin: Writeback failed: network down\n",
+            to: logFile
+        )
+        let queueButton = ViewProbe.buttons(in: row.body).first {
+            $0.labelText == UIStrings.showUploadQueue.displayString
+        }
+        queueButton?.tap()
+        let refreshedEvents = queueRowTexts(in: row.makeQueueSheet())
+        #expect(refreshedEvents.contains("adopted/first.bin"))
+        #expect(refreshedEvents.contains("adopted/second.bin"))
+
+        await manager.unmount(drive)
+        #expect(manager.phase(for: drive.id) == .unmounted)
+    }
+
+    @MainActor
+    @Test func mountingElapsedTimerTicksWhileMountingAndClearsOnFailure() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let drive = makeDrive(fx, name: "Tick Mount")
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            mountMode: .hangUntilDieFlag,
+            mountPath: drive.mountPath
+        )
+        manager.mountingTickIntervalNanoseconds = 200_000_000
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+
+        let task = Task { await manager.mount(drive) }
+        let entered = await waitFor(5) { manager.phase(for: drive.id) == .mounting }
+        #expect(entered)
+        let initial = manager.runtime(for: drive.id)
+        #expect(initial.mountingSince != nil)
+        #expect(initial.mountingElapsedSeconds != nil)
+        #expect(ViewProbe.texts(in: DriveStatusText(runtime: initial).body).contains(UIStrings.mountingElapsed(initial.mountingElapsedSeconds ?? 0).displayString))
+
+        let ticked = await waitFor(5) { (manager.runtime(for: drive.id).mountingElapsedSeconds ?? 0) >= 1 }
+        #expect(ticked)
+        let updated = manager.runtime(for: drive.id)
+        let elapsed = updated.mountingElapsedSeconds ?? 0
+        #expect(elapsed >= 1)
+        #expect(ViewProbe.texts(in: DriveStatusText(runtime: updated).body).contains(UIStrings.mountingElapsed(elapsed).displayString))
+
+        writeFlag(fx, "die-flag")
+        await task.value
+        #expect(manager.phase(for: drive.id).isFailure)
+        #expect(manager.runtime(for: drive.id).mountingSince == nil)
+        #expect(manager.runtime(for: drive.id).mountingElapsedSeconds == nil)
+    }
+
+    @Test func driveMatchingFolderRespectsPathBoundariesAndPrefersLongestMatch() {
+        let work = CloudDrive(name: "Work", remoteName: "r1", provider: .googleDrive, mountPath: "/Volumes/Work")
+        let work2 = CloudDrive(name: "Work 2", remoteName: "r2", provider: .googleDrive, mountPath: "/Volumes/Work 2")
+        let nested = CloudDrive(name: "Work Sub", remoteName: "r3", provider: .googleDrive, mountPath: "/Volumes/Work/Sub")
+
+        #expect(MountManager.driveMatchingFolder(URL(fileURLWithPath: "/Volumes/Work 2/sub"), in: [work]) == nil)
+        #expect(MountManager.driveMatchingFolder(URL(fileURLWithPath: "/Volumes/Work 2/sub"), in: [work, work2])?.id == work2.id)
+        #expect(MountManager.driveMatchingFolder(URL(fileURLWithPath: "/Volumes/Work/Sub/child"), in: [work, nested])?.id == nested.id)
+        #expect(MountManager.driveMatchingFolder(URL(fileURLWithPath: "/Volumes/Work"), in: [work, work2])?.id == work.id)
+        #expect(MountManager.driveMatchingFolder(URL(fileURLWithPath: "/Volumes/Other"), in: [work, work2]) == nil)
+    }
+
+    @MainActor
+    @Test func handleFinderSyncRefreshDispatchesMatchedDriveAndReportsErrors() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let port = 49233
+        let prefix = "http://127.0.0.1:\(port)"
+        let refreshHits = LockedArray<String>()
+        let shouldFail = LockedArray<Bool>()
+        RecordingURLProtocol.setHandler(forPrefix: prefix) { request, data in
+            if request.url?.path == "/vfs/stats" {
+                return (200, #"{"diskCache":{"bytesUsed":0},"inUse":1}"#)
+            }
+            if request.url?.path == "/core/quit" {
+                return (200, "{}")
+            }
+            if !shouldFail.snapshot().isEmpty {
+                return (500, "boom")
+            }
+            let decoded = (data.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) }) ?? [:]
+            let dir = decoded["dir"] ?? ""
+            refreshHits.append(dir)
+            return (200, #"{"result":{"\#(dir)":"OK"}}"#)
+        }
+        defer { RecordingURLProtocol.removeHandler(forPrefix: prefix) }
+
+        let session = RecordingURLProtocol.session()
+        let workPath = fx.root.appendingPathComponent("Work").path
+        let drive = CloudDrive(name: "Work", remoteName: "omremote", provider: .googleDrive, mountPath: workPath)
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            rcPort: port,
+            mountPath: workPath,
+            rcClientFactory: { port, creds in
+                RcloneRCClient(port: port, credentials: creds, session: session)
+            }
+        )
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+        await manager.mount(drive)
+        #expect(manager.phase(for: drive.id) == .mounted)
+
+        // Sibling prefix "/Work 2/sub" must NOT match "/Work" (covers guard-return branch).
+        manager.handleFinderSyncRefresh(path: fx.root.appendingPathComponent("Work 2/sub").path)
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        #expect(refreshHits.snapshot().isEmpty)
+
+        // Matched folder dispatches refreshFolder and keeps lastError nil.
+        let nested = fx.root.appendingPathComponent("Work/nested", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        manager.handleFinderSyncRefresh(path: nested.path)
+        let dispatched = await waitFor(5) { !refreshHits.snapshot().isEmpty }
+        #expect(dispatched)
+        #expect(manager.runtime(for: drive.id).lastError == nil)
+
+        // RC failure flows into catch -> reportRefreshFailure while drive stays mounted.
+        shouldFail.append(true)
+        manager.handleFinderSyncRefresh(path: nested.path)
+        let errored = await waitFor(5) { manager.runtime(for: drive.id).lastError != nil }
+        #expect(errored)
+        #expect(manager.phase(for: drive.id) == .mounted)
+
+        await manager.unmount(drive)
     }
 }

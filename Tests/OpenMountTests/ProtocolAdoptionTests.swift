@@ -64,6 +64,8 @@ struct ProtocolAdoptionTests {
         let id = UUID()
         #expect(abstract.phase(for: id) == manager.phase(for: id))
         #expect(abstract.networkOnline == manager.networkOnline)
+        abstract.refreshLogTail(for: id)
+        #expect(abstract.runtime(for: id).logTail.isEmpty)
 
         // ConfigStoring existential: mutations land in the same store
         // the concrete references hold.

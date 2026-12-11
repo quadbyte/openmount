@@ -54,8 +54,12 @@ struct DriveRuntime {
     /// timer on the "Mounting ..." label so a slow recovery (up to 180 s)
     /// reads as progress, not a hang.
     var mountingSince: Date?
+    /// Whole seconds elapsed since mountingSince, bumped once per second by
+    /// MountManager while mounting so SwiftUI re-renders DriveStatusText.
+    var mountingElapsedSeconds: Int?
     var lastError: String?
-    /// Tail of the rclone log (populated on failure and on demand).
+    /// Tail of the rclone log (populated on mount, adoption, stats/drain
+    /// ticks, queue open, and failure).
     var logTail: [String] = []
     /// True when the mount was found already running at app launch
     /// (orphan from a previous session) and was adopted rather than started.
