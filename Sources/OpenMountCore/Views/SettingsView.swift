@@ -216,7 +216,7 @@ struct BinariesSettingsTab: View {
             } header: {
                 Text(UIStrings.fuseBackends)
             } footer: {
-                Text(UIStrings.fuseTInstallNote)
+                Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
             }
 
             if let message {

@@ -146,7 +146,9 @@ enum UIStrings {
     static let rcloneSearchOrder = LocalizedStringKey("Search order: custom path below, ~/Library/Application Support/\(Brand.supportDirectoryName)/bin, /opt/homebrew/bin, /usr/local/bin, PATH.")
     static let rclonePathPlaceholder = LocalizedStringKey("/path/to/rclone")
     static let useThisPath = LocalizedStringKey("Use this path")
-    static let fuseTInstallNote = LocalizedStringKey("The NFS engine works without either. FUSE-T install: \(DependencyManager.brewTapCommand)")
+    static func fuseTInstallNote(_ command: String) -> LocalizedStringKey {
+        "The NFS engine works without either. FUSE-T install: \(command)"
+    }
     static let notMounted = LocalizedStringKey("not mounted")
     static let cacheNoDrivesYet = LocalizedStringKey("No drives yet.")
     static let perDriveCacheUsage = LocalizedStringKey("Per-drive VFS cache usage")
