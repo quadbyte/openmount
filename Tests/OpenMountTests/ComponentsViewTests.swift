@@ -229,7 +229,7 @@ struct ComponentsViewTests {
         #expect(rowTexts.contains("context canceled"))
         // The unrelated INFO line never becomes an event row.
         #expect(!rowTexts.contains(where: { $0.contains("unrelated line") }))
-        let close = ViewProbe.buttons(in: view.body).first { $0.labelText == "Close" }
+        let close = ViewProbe.buttons(in: view.body).first { $0.labelText == UIStrings.close.displayString }
         #expect(close != nil)
     }
 
@@ -241,8 +241,8 @@ struct ComponentsViewTests {
         // No pending uploads, no events.
         var runtime = DriveRuntime()
         let idle = allTexts(in: QueueSheet(drive: drive, runtime: runtime).body)
-        #expect(idle.contains("No uploads pending"))
-        #expect(idle.contains("No upload retries or failures in the recent log."))
+        #expect(idle.contains(UIStrings.noUploadsPending.displayString))
+        #expect(idle.contains(UIStrings.noQueueEvents.displayString))
 
         // Pending uploads but no events (the queue is working quietly).
         runtime.uploadsPending = 1

@@ -313,8 +313,8 @@ struct DriveRow: View {
                 Button(UIStrings.showErrorLog) { showLog = true }
             }
             if runtime.phase == .mounted || runtime.phase == .unmounting {
-                Button("Show Upload Queue...") { showQueue = true }
-                    .help("Pending uploads, retries, and failures from this drive's log")
+                Button(UIStrings.showUploadQueue) { showQueue = true }
+                    .help(UIStrings.showUploadQueueHelp)
             }
             if runtime.phase == .mounted {
                 Button(UIStrings.refreshFolder) {

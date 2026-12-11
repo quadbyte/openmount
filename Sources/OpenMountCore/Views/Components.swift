@@ -156,7 +156,7 @@ struct QueueSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Uploads - \(drive.name)")
+            Text(UIStrings.uploadQueueTitle(drive.name))
                 .font(.headline)
                 .padding()
             Divider()
@@ -164,7 +164,7 @@ struct QueueSheet: View {
             Divider()
             ScrollView {
                 if events.isEmpty {
-                    Text("No upload retries or failures in the recent log.")
+                    Text(UIStrings.noQueueEvents)
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .padding()
@@ -181,7 +181,7 @@ struct QueueSheet: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Close") { dismiss() }
+                Button(UIStrings.close) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(12)
@@ -193,14 +193,14 @@ struct QueueSheet: View {
     private var summary: some View {
         HStack(spacing: 6) {
             if let pending = runtime.uploadsPending, pending > 0 {
-                Text("uploading \(pending)")
+                Text(UIStrings.uploadingCount(pending))
                     .font(.callout.weight(.medium))
                     .foregroundColor(.orange)
-                Text("upload\(pending == 1 ? "" : "s") pending in the writeback queue")
+                Text(UIStrings.uploadsPendingNote(pending))
                     .font(.caption)
                     .foregroundColor(.secondary)
             } else {
-                Text("No uploads pending")
+                Text(UIStrings.noUploadsPending)
                     .font(.callout)
                     .foregroundColor(.secondary)
             }

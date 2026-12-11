@@ -419,7 +419,7 @@ struct MenuBarViewTests {
         )
 
         // The context menu carries the queue item for mounted drives.
-        let queueButton = ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Upload Queue..." }
+        let queueButton = ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.showUploadQueue.displayString }
         #expect(queueButton != nil)
         queueButton?.tap()
 
@@ -443,7 +443,7 @@ struct MenuBarViewTests {
 
         // Unmounted rows do not offer the queue item.
         let unmountedRow = makeRow(fx, world: world, drive: makeDrive(fx), runtime: DriveRuntime())
-        #expect(ViewProbe.buttons(in: unmountedRow.body).first { $0.labelText == "Show Upload Queue..." } == nil)
+        #expect(ViewProbe.buttons(in: unmountedRow.body).first { $0.labelText == UIStrings.showUploadQueue.displayString } == nil)
     }
 
     @Test func driveRowUnmountingShowsUploadQueueItem() {
@@ -455,7 +455,7 @@ struct MenuBarViewTests {
             runtime: DriveRuntime(phase: .unmounting, uploadsPending: 4)
         )
         // The drain phase is exactly when the queue view matters most.
-        #expect(ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Upload Queue..." } != nil)
+        #expect(ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.showUploadQueue.displayString } != nil)
         #expect(allTexts(in: row.makeQueueSheet().body).contains("uploading 4"))
     }
 

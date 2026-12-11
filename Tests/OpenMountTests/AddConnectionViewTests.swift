@@ -36,7 +36,6 @@ struct AddConnectionViewTests {
         #expect(!UIStrings.showUploadQueue.displayString.isEmpty)
         #expect(!UIStrings.noUploadsPending.displayString.isEmpty)
         #expect(!UIStrings.noQueueEvents.displayString.isEmpty)
-        #expect(!UIStrings.uploads.isEmpty)
     }
 
     // MARK: - Mirror helpers
