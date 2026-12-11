@@ -90,6 +90,57 @@ enum UIStrings {
     static let detected = LocalizedStringKey("Detected")
     static let cacheFiles = LocalizedStringKey("Cache files")
     static let credits = LocalizedStringKey("Credits")
+    static let startAtLogin = LocalizedStringKey("Start \(Brand.appName) at login")
+    static let startup = LocalizedStringKey("Startup")
+    static let remountOnWake = LocalizedStringKey("Re-mount drives after wake / network recovery")
+    static let unmountOnQuit = LocalizedStringKey("Unmount all drives when \(Brand.appName) quits")
+    static let restartNote = LocalizedStringKey("By default mounts keep running when \(Brand.appName) quits (like external drives). At the next launch \(Brand.appName) adopts them again.")
+    static let showCacheUsage = LocalizedStringKey("Show VFS cache usage in the drive list")
+    static let menuBar = LocalizedStringKey("Menu bar")
+    static let status = LocalizedStringKey("Status")
+    static let path = LocalizedStringKey("Path")
+    static let checkForRcloneUpdates = LocalizedStringKey("Check for rclone updates")
+    static let download = LocalizedStringKey("Download")
+    static let reDetect = LocalizedStringKey("Re-detect")
+    static let rclone = LocalizedStringKey("rclone")
+    static let rcloneSearchOrder = LocalizedStringKey("Search order: custom path below, ~/Library/Application Support/\(Brand.supportDirectoryName)/bin, /opt/homebrew/bin, /usr/local/bin, PATH.")
+    static let rclonePathPlaceholder = LocalizedStringKey("/path/to/rclone")
+    static let useThisPath = LocalizedStringKey("Use this path")
+    static let fuseTInstallNote = LocalizedStringKey("The NFS engine works without either. FUSE-T install: \(DependencyManager.brewTapCommand)")
+    static let notMounted = LocalizedStringKey("not mounted")
+    static let cacheNoDrivesYet = LocalizedStringKey("No drives yet.")
+    static let perDriveCacheUsage = LocalizedStringKey("Per-drive VFS cache usage")
+    static let openCacheFolderInFinder = LocalizedStringKey("Open cache folder in Finder")
+    static let clearAllVfsCaches = LocalizedStringKey("Clear all VFS caches")
+    static let unmountAllBeforeClearing = LocalizedStringKey("Unmount all drives first - clearing the cache while mounted could discard pending uploads.")
+    static let license = LocalizedStringKey("License")
+    static let rcloneMIT = LocalizedStringKey("rclone (MIT)")
+    static let project = LocalizedStringKey("Project")
+    static let viewSource = LocalizedStringKey("View source")
+    static let copyright = LocalizedStringKey("Copyright")
+    static let openSourceNote = LocalizedStringKey("\(Brand.appName) is open source and delegates all cloud protocols to rclone. Mounts use the rclone NFS engine by default: kext-less, unprivileged, and zero-dependency. FUSE-T or macFUSE can be used instead for local-disk semantics.")
+    static let howMountingWorks = LocalizedStringKey("How mounting works")
+    static let rcloneWebsite = LocalizedStringKey("rclone.org")
+    static let fuseTCredit = LocalizedStringKey("FUSE-T")
+    static let fuseTGitHub = LocalizedStringKey("github.com/macos-fuse-t/fuse-t")
+    static let fuseTLicenseNote = LocalizedStringKey("FUSE-T is free for personal use; a commercial license applies when embedding it in a product. \(Brand.appName) only installs it as a system component and drives rclone's own FUSE integration.")
+    static let fuseTName = "FUSE-T (kext-less)"
+    static let macFUSEName = "macFUSE (kext)"
+    static let rcloneInstalledMessage = "rclone installed."
+    static let rcloneUpdatedMessage = "rclone updated."
+    static let cacheClearedMessage = "Cache cleared."
+    static func rcloneVersion(_ version: String) -> LocalizedStringKey {
+        "rclone \(version.isEmpty ? "installed" : "v\(version)")"
+    }
+    static func cacheExplanation(_ directory: String) -> LocalizedStringKey {
+        "Each drive keeps its VFS cache in a private folder under \(directory) (excluded from Time Machine). Caps per drive are set in each drive's options (default: \(Brand.defaultCacheMaxSizeGB) GB, \(Brand.defaultCacheMaxAgeHours) h)."
+    }
+    static func cacheClearFailed(_ error: String) -> String {
+        "Some cache files could not be removed: \(error)"
+    }
+    static func legacyCacheClearFailed(_ error: String) -> String {
+        "Some legacy cache files could not be removed: \(error)"
+    }
 
     // MARK: - Onboarding (OnboardingView)
 
