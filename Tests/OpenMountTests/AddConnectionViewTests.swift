@@ -353,7 +353,7 @@ struct AddConnectionViewTests {
         #expect(WizardError.missingRemoteSection(name: "gdrive").errorDescription?
             .contains("gdrive") == true)
         let changed = WizardError.providerChanged(signedIn: .googleDrive, current: .sftp).errorDescription ?? ""
-        #expect(changed.contains("Google Drive")) // ui-strings:allow - fixture data, not app copy
+        #expect(changed.contains("Google Drive")) // ui-strings:allow - provider name the model layer owns, not catalog copy
         #expect(changed.contains("SFTP"))
         #expect(WizardError.validation("bad input").errorDescription == "bad input")
     }
@@ -557,7 +557,7 @@ struct AddConnectionViewTests {
         // Fresh: the big sign-in button.
         let fresh = OAuthPane(provider: .googleDrive, token: nil, accountLabel: nil, running: false, onStart: { started = true }, onCancel: { cancelled = true })
         let freshTexts = allTexts(in: fresh.body)
-        #expect(freshTexts.contains("Google Drive")) // ui-strings:allow - fixture data, not app copy
+        #expect(freshTexts.contains("Google Drive")) // ui-strings:allow - provider name the model layer owns, not catalog copy
         #expect(freshTexts.contains { $0.contains("Personal and Shared Drives") })
         #expect(freshTexts.contains { $0.contains("Opens your browser for the official sign-in flow") })
         let freshButton = probeButtons(in: fresh.body).first
@@ -1461,7 +1461,7 @@ struct AddConnectionViewTests {
         probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         let drive = world.store.drives.first
-        #expect(drive?.name == "Google Drive") // ui-strings:allow - fixture data, not app copy
+        #expect(drive?.name == "Google Drive") // ui-strings:allow - provider name the model layer owns, not catalog copy
         #expect(drive?.mountPath == "/Volumes/Google Drive")
         #expect(drive?.accountLabel == "Work")
         #expect(drive?.crypt == nil)
@@ -1556,7 +1556,7 @@ struct AddConnectionViewTests {
         // Trimmed values; empty credentials (region) are dropped entirely.
         let s3Request = fx.configRequests().first
         #expect(s3Request?.parameters == [
-            "provider": "AWS S3", // ui-strings:allow - fixture data, not app copy
+            "provider": "AWS S3", // ui-strings:allow - rclone config value, not catalog copy
             "access_key_id": "AKID",
             "secret_access_key": "sec",
         ])

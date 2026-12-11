@@ -31,10 +31,11 @@ import SwiftUI
 ///
 /// Naming: say what the text is or does from the reader's side
 /// (`forceUnmount`, `noDrivesYet`), camelCase, no abbreviations beyond
-/// those the copy itself uses. An interpolated entry is a function that
-/// takes the plain values and owns every word, so pluralization stays
-/// here. Each entry is one expression (no branching), which keeps the
-/// coverage of a consumer the coverage of the entry.
+/// those the copy itself uses. An entry that interpolates anything but
+/// a Brand constant is a function that takes the plain values and owns
+/// every word, so pluralization stays here. Each entry is one expression
+/// (no branching), which keeps the coverage of a consumer the coverage
+/// of the entry.
 enum UIStrings {
     // MARK: - Shared (more than one view)
 
@@ -286,9 +287,6 @@ enum UIStrings {
     static let rcloneSearchOrder = LocalizedStringKey("Search order: custom path below, ~/Library/Application Support/\(Brand.supportDirectoryName)/bin, /opt/homebrew/bin, /usr/local/bin, PATH.")
     static let rclonePathPlaceholder = LocalizedStringKey("/path/to/rclone")
     static let useThisPath = LocalizedStringKey("Use this path")
-    static func fuseTInstallNote(_ command: String) -> LocalizedStringKey {
-        "The NFS engine works without either. FUSE-T install: \(command)"
-    }
     static let notMounted = LocalizedStringKey("not mounted")
     static let cacheNoDrivesYet = LocalizedStringKey("No drives yet.")
     static let perDriveCacheUsage = LocalizedStringKey("Per-drive VFS cache usage")
@@ -311,6 +309,9 @@ enum UIStrings {
     static let rcloneInstalledMessage = "rclone installed."
     static let rcloneUpdatedMessage = "rclone updated."
     static let cacheClearedMessage = "Cache cleared."
+    static func fuseTInstallNote(_ command: String) -> LocalizedStringKey {
+        "The NFS engine works without either. FUSE-T install: \(command)"
+    }
     static func rcloneVersion(_ version: String) -> LocalizedStringKey {
         "rclone \(version.isEmpty ? "installed" : "v\(version)")"
     }

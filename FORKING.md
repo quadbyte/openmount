@@ -28,7 +28,7 @@ into the bundle at build time by `scripts/brand.py`:
 
 | Constant | Surfaces where |
 |---|---|
-| `appName` | Menu bar, window titles, About, any user-facing text that names the product in the app (the two extensions are the exception, see below), bundle name + executable name (stamped), App Support paths in UI copy |
+| `appName` | Menu bar, window titles, About, any user-facing text that names the product in the app (the two extensions are the exception, see below), bundle name + executable name (stamped) |
 | `bundleIdentifier` | Info.plist CFBundleIdentifier (stamped) |
 | `tagline`, `copyright`, `license`, `repositoryURL` | Settings > About |
 | `nfsServerName` | The mount spec host (Finder's Get Info / eject dialogs) and the `/etc/hosts` alias mounts go through |
@@ -50,17 +50,21 @@ one-line `static let <name> = "<value>"` declarations, because
 `scripts/brand.py` parses them.
 
 Verified end-to-end: a two-line Brand.swift edit (name + bundle id)
-produces a renamed, validly signed app bundle, with one user-visible
-exception: `make app` embeds the FinderSync extension, whose menu types
-the old name (see below). Renaming the same
-two lines in a scratch checkout and running every test group fails 8
-of the 484 tests; each fails on an expectation that still spells the
-old name, so each points at what to update. They are `identityDefaults` in
-`BrandTests` (the brand's own values), six tests of service-layer
-text that interpolates `Brand.appName` (the dependency, login-item and
-mount-manager messages), and one settings test that asserts a
-login-item status string. Every other view test follows the rename by
-itself: its expectation reads the catalog or `Brand`.
+produces a renamed, validly signed app bundle. It is not the whole
+rebrand: every other constant in the table above keeps the old value
+until a fork sets it, and three of them reach the user when it does
+not - `supportDirectoryName` (the folder, named in the Settings
+search-order note), `nfsServerName` (Finder's Get Info and the eject
+dialogs) and `copyright` (About). Outside Brand.swift, `make app` embeds
+the FinderSync extension, whose menu types the old name (see below).
+Renaming the same two lines in a scratch checkout and running every
+test group fails 8 of the 484 tests; each fails on an expectation that
+still spells the old name, so each points at what to update. They are
+`identityDefaults` in `BrandTests` (the brand's own values), six tests
+of service-layer text that interpolates `Brand.appName` (the dependency,
+login-item and mount-manager messages), and one settings test that
+asserts a login-item status string. Every other view test follows the
+rename by itself: its expectation reads the catalog or `Brand`.
 
 ## What deliberately does NOT follow Brand.swift
 
@@ -108,11 +112,12 @@ already carries `CFBundleIconFile`. Replace the SF Symbol name in
 `MenuBarController.swift` if you want
    a custom menu-bar glyph.
 
-**Strings**: the text the views show (titles, labels, buttons,
-placeholders, tooltips, alerts, status lines, menu and window titles)
-lives in one file, `Sources/OpenMountCore/Views/UIStrings.swift`.
-Change wording there; never type copy into a view file, because
-`scripts/check-ui-strings.py` fails the build on it. An entry is a
+**Strings**: the copy typed in the view files (titles, labels,
+buttons, placeholders, tooltips, alerts, status lines, menu and window
+titles) lives in one file, `Sources/OpenMountCore/Views/UIStrings.swift`.
+Change wording there; never type copy into a view file:
+`scripts/check-ui-strings.py` fails the build on the copy it can see,
+and its header lists what it cannot. An entry is a
 `LocalizedStringKey` when SwiftUI renders it and a `String` when AppKit,
 a scene title or one of the view helpers does; the catalog's header
 states the rule. In the app target, text that names the product

@@ -17,6 +17,9 @@ and not checked here; FORKING.md, "Strings", lists where it lives.
      multi-word phrase (SUSPECT-COPY). Copy also reaches the screen
      through String variables, ternaries, `??` defaults, computed
      properties and arrays, which no construct rule can see.
+   The construct rules see a named display call, a copy-labelled
+   argument or assignment, and a `return "..."`; copy that reaches the
+   screen by any other construct is caught only if it reads as a phrase.
    The gate is lexical: a single-word label routed through a String
    variable is not detected.
 
@@ -30,6 +33,8 @@ and not checked here; FORKING.md, "Strings", lists where it lives.
 
 3. NO DEAD CATALOG ENTRIES. Every entry has a consumer in Sources/.
    (This gate exists because a 61-constant catalog shipped with zero.)
+   A catalog function's parameter that shares an entry's name is not a
+   consumer of it.
 
 4. FORK-NEUTRAL TESTS. An assertion or probe lookup that re-types a
    catalog value as a literal breaks when a fork rebrands, so it
@@ -37,8 +42,12 @@ and not checked here; FORKING.md, "Strings", lists where it lives.
    interpolates a Brand constant is matched as it reads today, in full
    or as a fragment that carries the brand's name. Not matched: the
    brand's name on its own (an identity lock compares it with the
-   brand), and a value that interpolates anything other than Brand
-   constants, which has no fixed text.
+   brand), a value that interpolates anything other than Brand
+   constants, which has no fixed text, and a fragment of a value that
+   interpolates no Brand constant (such a value is matched in full
+   only). A literal that merely equals a catalog value, fixture data
+   for example, is flagged too: compare with the constant or mark the
+   line.
 
 Exceptions: a genuine non-copy literal that a rule flags takes a
 trailing `// ui-strings:allow - <reason>` (the reason is required).
@@ -46,7 +55,8 @@ Test references do not count as consumers.
 
 Usage:
     python3 scripts/check-ui-strings.py                 everything
-    python3 scripts/check-ui-strings.py --quiet         summary only
+    python3 scripts/check-ui-strings.py --quiet         summary only while
+        the gate passes; a failing gate lists its violations either way
     python3 scripts/check-ui-strings.py --self-test     pin the rules on
         a synthetic tree (run by scripts/test.sh before the real check)
     python3 scripts/check-ui-strings.py --section TITLE PATH ...
@@ -55,7 +65,12 @@ Usage:
         in the catalog MARK section whose title contains TITLE. The exit
         code reflects that scope only.
 
-Exit 1 on any (in-scope) violation.
+The gate reads the catalog, Brand.swift, Tests/OpenMountTests and the two
+view files it names by path (App.swift, MenuBarController.swift). One that
+does not exist fails it (MISSING-FILE): a fork that moved the file changes
+the path at the top of this script.
+
+Exit 1 on any (in-scope) violation, and on a missing file.
 """
 import re
 import sys
@@ -65,6 +80,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "Sources/OpenMountCore/Views/UIStrings.swift"
 BRAND = ROOT / "Sources/OpenMountCore/Services/Brand.swift"
 TESTS = ROOT / "Tests/OpenMountTests"
+APP = ROOT / "Sources/OpenMount/App.swift"
+MENU_BAR = ROOT / "Sources/OpenMountCore/MenuBarController.swift"
 MARKER = re.compile(r"//\s*ui-strings:allow\s+-\s*\S")
 
 # SwiftUI views whose leading positional argument is a LocalizedStringKey
@@ -90,7 +107,7 @@ COPY_LABELS = [
     "title", "withTitle", "footnote", "message", "placeholder", "prompt",
     "label", "text", "toolTip", "tooltip", "messageText", "informativeText",
     "finishing", "statusText", "errorMessage", "warning", "subtitle", "help",
-    "name",
+    "name", "verbatim",
 ]
 # Test-side lookups of rendered copy.
 PROBE_ACCESSORS = [
@@ -106,9 +123,15 @@ def view_files():
         p for p in sorted((ROOT / "Sources/OpenMountCore/Views").glob("*.swift"))
         if p.name != CATALOG.name
     ]
-    files.append(ROOT / "Sources/OpenMount/App.swift")
-    files.append(ROOT / "Sources/OpenMountCore/MenuBarController.swift")
+    files.append(APP)
+    files.append(MENU_BAR)
     return [p for p in files if p.exists()]
+
+
+def required_paths():
+    """Every file the gate reads by name. One that does not exist is a
+    FAIL: without it the gate would pass with something left unchecked."""
+    return (CATALOG, BRAND, TESTS, APP, MENU_BAR)
 
 
 def literal_at(text, start):
@@ -208,6 +231,10 @@ def blank_literal(out, text, start, end):
     j = start + 1
     while j < end:
         ch = text[j]
+        if ch == "\\" and text.startswith("\\\\", j):
+            out[j] = out[j + 1] = " "
+            j += 2
+            continue
         if ch == "\\" and text.startswith("\\(", j):
             depth, j = 1, j + 2
             while j < end and depth:
@@ -472,10 +499,56 @@ def scan_view_file(path, catalog_types):
     return found
 
 
+def parameter_names(params):
+    """The local name of each parameter in a parameter list."""
+    names = []
+    depth, parts, part = 0, [], ""
+    for ch in params:
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(part)
+            part = ""
+        else:
+            part += ch
+    parts.append(part)
+    for p in parts:
+        m = re.match(r"\s*(?:(\w+)\s+)?(\w+)\s*:", p)
+        if m:
+            names.append(m.group(2))
+    return names
+
+
+def without_parameters(code):
+    """The catalog's code (string text already blanked) with each
+    function's parameter list, and each parameter's uses inside that
+    function's body, blanked: a parameter that shares an entry's name is
+    not a consumer of that entry."""
+    out = list(code)
+    for m in re.finditer(r"\bfunc\s+\w+(?:<[^<>]*>)?\s*\(", code):
+        close = paren_close(code, m.end() - 1)
+        body = code.find("{", close)
+        if body == -1:
+            continue
+        end = paren_close(code, body)
+        spans = [(m.end(), close)]
+        spans += [(body + u.start(), body + u.end())
+                  for n in parameter_names(code[m.end():close])
+                  for u in re.finditer(r"\b%s\b" % re.escape(n), code[body:end])]
+        for a, b in spans:
+            for i in range(a, b):
+                if out[i] != "\n":
+                    out[i] = " "
+    return "".join(out)
+
+
 def dead_entries(types):
     """Catalog names with no consumer in Sources/ outside their own
-    declaration (another catalog entry referencing them counts)."""
-    code = blank_string_text(catalog_text())
+    declaration. Another catalog entry referencing them counts; a
+    function parameter that shares the name does not."""
+    code = without_parameters(blank_string_text(catalog_text()))
     others = ""
     for path in sorted((ROOT / "Sources").rglob("*.swift")):
         if path != CATALOG:
@@ -595,6 +668,15 @@ def main():
     def in_focus(item):
         return not focus or any(f in item[0] for f in focus)
 
+    missing = [p for p in required_paths() if not p.exists()]
+    if missing:
+        for p in missing:
+            print("MISSING-FILE   %s  not found; a fork that moved it changes the path"
+                  " in scripts/check-ui-strings.py" % p.relative_to(ROOT))
+        print("check-ui-strings: FAIL (%d missing file%s)" % (
+            len(missing), "" if len(missing) == 1 else "s"))
+        return 1
+
     types, values, unparsed = catalog_entries()
     owners = catalog_sections()
     inline = []
@@ -611,7 +693,8 @@ def main():
 
     index = static_index(values)
 
-    if not quiet:
+    ok = not inline and not dead and not unparsed and not hostile
+    if not quiet or not ok:
         for rel, line, tag, detail, content in sorted(inline):
             shown = content if len(content) <= 70 else content[:67] + "..."
             hint = "  = " + "|".join("UIStrings." + n for n in index.get(content, []))
@@ -631,7 +714,6 @@ def main():
         sum(1 for v in inline if v[2] == "SUSPECT-COPY"),
         sum(1 for v in inline if v[2] == "TYPE-MISMATCH"),
     )
-    ok = not inline and not dead and not unparsed and not hostile
     print("check-ui-strings: %s (%d inline, %d suspect, %d type, %d dead, %d unparsed,"
           " %d test literals)" % ("OK" if ok else "FAIL", counts[0], counts[1],
                                   counts[2], len(dead), len(unparsed), len(hostile)))
@@ -660,17 +742,29 @@ SELF_TEST_FIXTURES = {
     static let items = LocalizedStringKey("Items")
     static let pending = LocalizedStringKey("pending")
     static func itemCount(_ n: Int) -> LocalizedStringKey { "\(n == 1 ? "item (" : "items") pending" }
+    static let account = LocalizedStringKey("Account")
+    static func accountRows(_ account: Int) -> LocalizedStringKey { "\(account) drives" }
+    static let hidden = LocalizedStringKey("Hidden entry")
+    static let slashNote = LocalizedStringKey("Folder \\(hidden) now")
 }
 ''',
     "Sources/OpenMountCore/Views/Probe.swift": r'''struct P: View {
+    private func returnedTitle() -> LocalizedStringKey {
+        return "A returned title"
+    }
     var body: some View {
         Text(UIStrings.save)
+        Text(UIStrings.accountRows(2))
+        Text(UIStrings.slashNote)
+        Text(returnedTitle())
+        Text(verbatim: "Mounted")
         Text(UIStrings.quitTitle)
         Text(flag ? UIStrings.cancel : UIStrings.quitTitle)
         Text(UIStrings.panelPrompt(2))
         Button(UIStrings.greeting(name)) {}
         Button(UIStrings.cancel) { let local = "single" }
         Text(UIStrings.welcome)
+            .help("Modifier help phrase")
         Text(UIStrings.savedNote)
         Text(UIStrings.withTuple((1, 2)))
         Text(UIStrings.itemCount(2))
@@ -714,72 +808,173 @@ SELF_TEST_FIXTURES = {
     }
 }
 ''',
+    "Sources/OpenMount/App.swift": r'''struct OpenMountApp: App {
+    var body: some Scene {
+        Settings { }
+    }
+}
+''',
+    "Sources/OpenMountCore/MenuBarController.swift": r'''final class MenuBarController {
+    func show() {}
+}
+''',
     "Sources/OpenMountCore/Services/Brand.swift": r'''enum Brand {
     static let appName = "Example"
 }
 ''',
 }
 
-# (argv, expected summary) for the fixtures above. Every count is pinned
-# so a rule that goes blind fails loudly instead of quietly passing.
-# "items" and "pending" are dead, and only words inside itemCount's literal
-# could hide them: a nested pluralization literal, and text after an
-# interpolation whose nested literal holds an unbalanced parenthesis.
-# The test literals are the five static re-types, "Welcome to Example"
-# (a key that interpolates Brand.appName, as it reads today), the fragment
-# "Example can open saved" of another such key, and not the last line: the
-# brand's own value is compared with the brand, not with catalog copy.
+# (argv, expected exit code, expected summary) for the fixtures above.
+# Every count is pinned so a rule that goes blind fails loudly instead of
+# quietly passing, and so is the exit code: a gate that prints FAIL and
+# exits 0 fails no build. "items" and "pending" are dead, and only words
+# inside itemCount's literal could hide them: a nested pluralization
+# literal, and text after an interpolation whose nested literal holds an
+# unbalanced parenthesis. "account" is dead as well: the parameter of
+# accountRows that shares its name is not a consumer. So is "hidden",
+# whose name appears only as literal text after an escaped backslash in
+# slashNote. The test literals are the five static re-types, "Welcome to
+# Example" (a key that interpolates Brand.appName, as it reads today), the
+# fragment "Example can open saved" of another such key, and not the last
+# line: the brand's own value is compared with the brand, not with
+# catalog copy.
 SELF_TEST_CASES = [
-    ([], "FAIL (3 inline, 5 suspect, 3 type, 4 dead, 2 unparsed, 7 test literals)"),
+    ([], 1, "FAIL (6 inline, 5 suspect, 3 type, 6 dead, 2 unparsed, 7 test literals)"),
     (["--section", "Shared"],
-     "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 7 test literals)"),
+     1, "FAIL (6 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 7 test literals)"),
     (["--section", "Other"],
-     "FAIL (3 inline, 5 suspect, 3 type, 3 dead, 1 unparsed, 7 test literals)"),
+     1, "FAIL (6 inline, 5 suspect, 3 type, 5 dead, 1 unparsed, 7 test literals)"),
     (["--section", "Missing"],
-     "FAIL (3 inline, 5 suspect, 3 type, 0 dead, 0 unparsed, 7 test literals)"),
-    (["Tests"], "FAIL (0 inline, 0 suspect, 0 type, 4 dead, 2 unparsed, 7 test literals)"),
+     1, "FAIL (6 inline, 5 suspect, 3 type, 0 dead, 0 unparsed, 7 test literals)"),
+    (["Tests"], 1, "FAIL (0 inline, 0 suspect, 0 type, 6 dead, 2 unparsed, 7 test literals)"),
     (["Probe.swift", "--section", "Shared"],
-     "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 0 test literals)"),
+     1, "FAIL (6 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 0 test literals)"),
 ]
+# Files whose absence must fail the gate.
+SELF_TEST_MISSING = (
+    "Sources/OpenMountCore/Views/UIStrings.swift",
+    "Sources/OpenMountCore/Services/Brand.swift",
+    "Sources/OpenMount/App.swift",
+    "Sources/OpenMountCore/MenuBarController.swift",
+)
+# A tree without a violation: the OK path and the exit code 0.
+SELF_TEST_CLEAN_FIXTURES = {
+    "Sources/OpenMountCore/Views/UIStrings.swift": r'''enum UIStrings {
+    // MARK: - Shared
+    static let save = LocalizedStringKey("Save")
+    static let eject = "Eject"
+    static func greeting(_ name: String) -> LocalizedStringKey { "Hello \(name)" }
+}
+''',
+    "Sources/OpenMountCore/Views/Probe.swift": r'''struct P: View {
+    var body: some View {
+        Text(UIStrings.save)
+        Text(UIStrings.greeting(name))
+        NSMenuItem(UIStrings.eject)
+        Text(verbatim: UIStrings.eject)
+    }
+}
+''',
+    "Tests/OpenMountTests/ProbeTests.swift": r'''struct T {
+    @Test func probe() {
+        #expect(texts.contains(UIStrings.save.displayString))
+    }
+}
+''',
+    "Sources/OpenMount/App.swift": r'''struct OpenMountApp: App {
+    var body: some Scene {
+        Settings { }
+    }
+}
+''',
+    "Sources/OpenMountCore/MenuBarController.swift": r'''final class MenuBarController {
+    func show() {}
+}
+''',
+    "Sources/OpenMountCore/Services/Brand.swift": r'''enum Brand {
+    static let appName = "Example"
+}
+''',
+}
+SELF_TEST_CLEAN_CASES = [
+    ([], 0, "OK (0 inline, 0 suspect, 0 type, 0 dead, 0 unparsed, 0 test literals)"),
+]
+LISTED_TAGS = ("INLINE-COPY", "SUSPECT-COPY", "TYPE-MISMATCH", "UNPARSED-ENTRY",
+               "DEAD-ENTRY", "TEST-LITERAL", "MISSING-FILE")
 
 
 def self_test():
-    """Run the gate over a synthetic tree and compare the summary of
-    each case with SELF_TEST_CASES."""
+    """Run the gate over synthetic trees and compare the exit code and
+    the summary of each case with what is pinned above."""
     import io
     import shutil
     import tempfile
     from contextlib import redirect_stdout
 
-    saved = (ROOT, CATALOG, BRAND, TESTS, sys.argv)
-    root = Path(tempfile.mkdtemp(prefix="check-ui-strings-"))
+    paths = ("ROOT", "CATALOG", "BRAND", "TESTS", "APP", "MENU_BAR")
+    saved = {name: globals()[name] for name in paths}
+    argv_saved = sys.argv
     failures = []
-    try:
-        for rel, content in SELF_TEST_FIXTURES.items():
+    root = Path(tempfile.mkdtemp(prefix="check-ui-strings-"))
+
+    def write_tree(fixtures):
+        for rel, content in fixtures.items():
             path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
-        globals()["ROOT"] = root
-        globals()["CATALOG"] = root / "Sources/OpenMountCore/Views/UIStrings.swift"
-        globals()["BRAND"] = root / "Sources/OpenMountCore/Services/Brand.swift"
-        globals()["TESTS"] = root / "Tests/OpenMountTests"
-        for argv, want in SELF_TEST_CASES:
-            sys.argv = ["check-ui-strings.py"] + argv + ["--quiet"]
-            out = io.StringIO()
-            with redirect_stdout(out):
-                main()
-            got = out.getvalue().strip()
-            if not got.endswith(want):
-                failures.append("argv %s\n    want: %s\n    got:  %s" % (argv, want, got))
+
+    def run_gate(argv):
+        """(exit code, output) of the gate over the tree in root."""
+        globals().update({
+            "ROOT": root,
+            "CATALOG": root / "Sources/OpenMountCore/Views/UIStrings.swift",
+            "BRAND": root / "Sources/OpenMountCore/Services/Brand.swift",
+            "TESTS": root / "Tests/OpenMountTests",
+            "APP": root / "Sources/OpenMount/App.swift",
+            "MENU_BAR": root / "Sources/OpenMountCore/MenuBarController.swift",
+        })
+        sys.argv = ["check-ui-strings.py"] + argv + ["--quiet"]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main()
+        return code, out.getvalue().strip()
+
+    def check(label, argv, want_code, want, listed):
+        code, got = run_gate(argv)
+        if code != want_code or not got.endswith(want):
+            failures.append("%s\n    want: exit %d, %s\n    got:  exit %d, %s" % (
+                label, want_code, want, code, got.split("\n")[-1]))
+        # A gate that fails lists what it found, also with --quiet; one
+        # that passes prints its summary only.
+        if listed and not any(tag in got for tag in LISTED_TAGS):
+            failures.append("%s\n    want: the violations listed\n    got:  %s" % (label, got))
+        if not listed and "\n" in got:
+            failures.append("%s\n    want: the summary line only\n    got:  %s" % (label, got))
+
+    try:
+        write_tree(SELF_TEST_FIXTURES)
+        for argv, want_code, want in SELF_TEST_CASES:
+            check("argv %s" % argv, argv, want_code, want, listed=True)
+        for rel in SELF_TEST_MISSING:
+            (root / rel).unlink()
+            check("%s removed" % rel, [], 1, "FAIL (1 missing file)", listed=True)
+            write_tree({rel: SELF_TEST_FIXTURES[rel]})
+        shutil.rmtree(root, ignore_errors=True)
+        root = Path(tempfile.mkdtemp(prefix="check-ui-strings-"))
+        write_tree(SELF_TEST_CLEAN_FIXTURES)
+        for argv, want_code, want in SELF_TEST_CLEAN_CASES:
+            check("clean tree, argv %s" % argv, argv, want_code,
+                  "check-ui-strings: " + want, listed=False)
     finally:
-        globals()["ROOT"], globals()["CATALOG"], globals()["BRAND"], globals()["TESTS"] = saved[:4]
-        sys.argv = saved[3]
+        globals().update(saved)
+        sys.argv = argv_saved
         shutil.rmtree(root, ignore_errors=True)
     if failures:
         for failure in failures:
             print("SELF-TEST FAIL " + failure)
     print("check-ui-strings self-test: %s (%d cases)" % (
-        "FAIL" if failures else "OK", len(SELF_TEST_CASES)))
+        "FAIL" if failures else "OK",
+        len(SELF_TEST_CASES) + len(SELF_TEST_MISSING) + len(SELF_TEST_CLEAN_CASES)))
     return 1 if failures else 0
 
 
