@@ -27,12 +27,12 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralSettingsTab(store: store, loginItem: loginItem, mounts: mounts)
-                .tabItem { Label("General", systemImage: "gearshape") }
+                .tabItem { Label(UIStrings.general, systemImage: "gearshape") }
             BinariesSettingsTab(store: store, dependencies: dependencies, rclone: rclone)
-                .tabItem { Label("Engine", systemImage: "terminal") }
+                .tabItem { Label(UIStrings.engine, systemImage: "terminal") }
             CacheSettingsTab(store: store, mounts: mounts)
-                .tabItem { Label("Cache", systemImage: "internaldrive") }
-            AboutSettingsTab().tabItem { Label("About", systemImage: "info.circle") }
+                .tabItem { Label(UIStrings.cache, systemImage: "internaldrive") }
+            AboutSettingsTab().tabItem { Label(UIStrings.about, systemImage: "info.circle") }
         }
         .padding(16)
         .frame(width: 520, height: 480)
@@ -68,7 +68,7 @@ struct GeneralSettingsTab: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Start \(Brand.appName) at login", isOn: $loginAtLogin)
+                Toggle(UIStrings.startAtLogin, isOn: $loginAtLogin)
                     .onChange(of: loginAtLogin) { enabled in
                         Task {
                             do {
@@ -89,22 +89,22 @@ struct GeneralSettingsTab: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
             } header: {
-                Text("Startup")
+                Text(UIStrings.startup)
             }
 
             Section {
-                Toggle("Re-mount drives after wake / network recovery", isOn: $store.settings.remountOnWake)
-                Toggle("Unmount all drives when \(Brand.appName) quits", isOn: $store.settings.unmountAllOnQuit)
+                Toggle(UIStrings.remountOnWake, isOn: $store.settings.remountOnWake)
+                Toggle(UIStrings.unmountOnQuit, isOn: $store.settings.unmountAllOnQuit)
             } header: {
-                Text("Behavior")
+                Text(UIStrings.behavior)
             } footer: {
-                Text("By default mounts keep running when \(Brand.appName) quits (like external drives). At the next launch \(Brand.appName) adopts them again.")
+                Text(UIStrings.restartNote)
             }
 
             Section {
-                Toggle("Show VFS cache usage in the drive list", isOn: $store.settings.showCacheUsage)
+                Toggle(UIStrings.showCacheUsage, isOn: $store.settings.showCacheUsage)
             } header: {
-                Text("Menu bar")
+                Text(UIStrings.menuBar)
             }
         }
         .formStyle(.grouped)
@@ -157,23 +157,23 @@ struct BinariesSettingsTab: View {
             Section {
                 switch dependencies.rcloneState {
                 case .ok(let path, let version):
-                    LabeledContent("Status") {
-                        Label("rclone \(version.isEmpty ? "installed" : "v\(version)")", systemImage: "checkmark.circle.fill")
+                    LabeledContent(UIStrings.status) {
+                        Label(UIStrings.rcloneVersion(version), systemImage: "checkmark.circle.fill")
                             .foregroundColor(.green)
                     }
-                    LabeledContent("Path") { Text(path).font(.caption).textSelection(.enabled) }
+                    LabeledContent(UIStrings.path) { Text(path).font(.caption).textSelection(.enabled) }
                     if isManaged(path) {
-                        Button("Check for rclone updates") { updateRclone() }
+                        Button(UIStrings.checkForRcloneUpdates) { updateRclone() }
                             .disabled(working)
                     }
                 case .missing, .failed:
-                    LabeledContent("Status") {
-                        Label("Not installed", systemImage: "circle.dashed")
+                    LabeledContent(UIStrings.status) {
+                        Label(UIStrings.notInstalled, systemImage: "circle.dashed")
                             .foregroundColor(.orange)
                     }
                     HStack {
-                        Button("Install with Homebrew") { install(with: dependencies.installRcloneViaHomebrew) }
-                        Button("Download") { install(with: dependencies.installRcloneViaDownload) }
+                        Button(UIStrings.installWithHomebrew) { install(with: dependencies.installRcloneViaHomebrew) }
+                        Button(UIStrings.download) { install(with: dependencies.installRcloneViaDownload) }
                     }
                     .disabled(working)
                 case .installing(let step):
@@ -185,38 +185,38 @@ struct BinariesSettingsTab: View {
                 case .checking:
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Checking ...")
+                        Text(UIStrings.checking)
                             .font(.caption).foregroundColor(.secondary)
                     }
                 }
-                Button("Re-detect") {
+                Button(UIStrings.reDetect) {
                     Task { await dependencies.refresh(preferredRclonePath: customPath) }
                 }
                 .disabled(working)
             } header: {
-                Text("rclone")
+                Text(UIStrings.rclone)
             } footer: {
-                Text("Search order: custom path below, ~/Library/Application Support/\(Brand.supportDirectoryName)/bin, /opt/homebrew/bin, /usr/local/bin, PATH.")
+                Text(UIStrings.rcloneSearchOrder)
             }
 
             Section {
-                TextField("/path/to/rclone", text: $customPath)
+                TextField(UIStrings.rclonePathPlaceholder, text: $customPath)
                     .textFieldStyle(.roundedBorder)
-                Button("Use this path") {
+                Button(UIStrings.useThisPath) {
                     store.settings.preferredRclonePath = customPath.isEmpty ? nil : customPath
                     Task { await dependencies.refresh(preferredRclonePath: customPath) }
                 }
             } header: {
-                Text("Custom rclone location")
+                Text(UIStrings.customRclone)
             }
 
             Section {
-                fuseRow(state: dependencies.fuseTState, name: "FUSE-T (kext-less)")
-                fuseRow(state: dependencies.macFuseState, name: "macFUSE (kext)")
+                fuseRow(state: dependencies.fuseTState, name: UIStrings.fuseTName)
+                fuseRow(state: dependencies.macFuseState, name: UIStrings.macFUSEName)
             } header: {
-                Text("FUSE backends (optional)")
+                Text(UIStrings.fuseBackends)
             } footer: {
-                Text("The NFS engine works without either. FUSE-T install: \(DependencyManager.brewTapCommand)")
+                Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
             }
 
             if let message {
@@ -232,9 +232,9 @@ struct BinariesSettingsTab: View {
         LabeledContent(name) {
             switch state {
             case .ok:
-                Label("Detected", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+                Label(UIStrings.detected, systemImage: "checkmark.circle.fill").foregroundColor(.green)
             case .missing:
-                Label("Not installed", systemImage: "circle.dashed").foregroundColor(.secondary)
+                Label(UIStrings.notInstalled, systemImage: "circle.dashed").foregroundColor(.secondary)
             default:
                 ProgressView().controlSize(.small)
             }
@@ -251,7 +251,7 @@ struct BinariesSettingsTab: View {
         Task {
             do {
                 try await operation()
-                message = "rclone installed."
+                message = UIStrings.rcloneInstalledMessage
             } catch {
                 message = error.localizedDescription
             }
@@ -265,7 +265,7 @@ struct BinariesSettingsTab: View {
         Task {
             do {
                 try await dependencies.updateManagedRclone()
-                message = "rclone updated."
+                message = UIStrings.rcloneUpdatedMessage
             } catch {
                 message = error.localizedDescription
             }
@@ -317,27 +317,27 @@ struct CacheSettingsTab: View {
                            mounts.phase(for: drive.id) == .mounted {
                             Text(SizeFormatter.string(fromBytes: bytes))
                         } else {
-                            Text("not mounted").foregroundColor(.secondary)
+                            Text(UIStrings.notMounted).foregroundColor(.secondary)
                         }
                     }
                 }
                 if store.drives.isEmpty {
-                    Text("No drives yet.").foregroundColor(.secondary)
+                    Text(UIStrings.cacheNoDrivesYet).foregroundColor(.secondary)
                 }
             } header: {
-                Text("Per-drive VFS cache usage")
+                Text(UIStrings.perDriveCacheUsage)
             }
 
             Section {
-                Button("Open cache folder in Finder") {
+                Button(UIStrings.openCacheFolderInFinder) {
                     NSWorkspace.shared.open(cacheDirectory)
                 }
-                Button("Clear all VFS caches", role: .destructive) {
+                Button(UIStrings.clearAllVfsCaches, role: .destructive) {
                     Task { await clearCaches() }
                 }
                 .disabled(anyMounted || clearing)
                 if anyMounted {
-                    Text("Unmount all drives first - clearing the cache while mounted could discard pending uploads.")
+                    Text(UIStrings.unmountAllBeforeClearing)
                         .font(.caption)
                         .foregroundColor(.orange)
                 }
@@ -345,9 +345,9 @@ struct CacheSettingsTab: View {
                     Text(message).font(.caption)
                 }
             } header: {
-                Text("Cache files")
+                Text(UIStrings.cacheFiles)
             } footer: {
-                Text("Each drive keeps its VFS cache in a private folder under \(cacheDirectory.path) (excluded from Time Machine). Caps per drive are set in each drive's options (default: \(Brand.defaultCacheMaxSizeGB) GB, \(Brand.defaultCacheMaxAgeHours) h).")
+                Text(UIStrings.cacheExplanation(cacheDirectory.path))
             }
         }
         .formStyle(.grouped)
@@ -380,7 +380,7 @@ struct CacheSettingsTab: View {
                 }
             } catch {
                 removed = false
-                message = "Some cache files could not be removed: \(error.localizedDescription)"
+                message = UIStrings.cacheClearFailed(error.localizedDescription)
             }
         }
 
@@ -393,11 +393,11 @@ struct CacheSettingsTab: View {
                 }
             } catch {
                 removed = false
-                message = "Some legacy cache files could not be removed: \(error.localizedDescription)"
+                message = UIStrings.legacyCacheClearFailed(error.localizedDescription)
             }
         }
         if removed {
-            message = "Cache cleared."
+            message = UIStrings.cacheClearedMessage
         }
     }
 }
@@ -415,29 +415,29 @@ struct AboutSettingsTab: View {
         Form {
             Section {
                 LabeledContent(Brand.appName) { Text(appVersion) }
-                LabeledContent("License") { Text(Brand.license) }
-                LabeledContent("Engine") { Text("rclone (MIT)") }
-                LabeledContent("Project") { Link("View source", destination: URL(string: Brand.repositoryURL)!) }
-                LabeledContent("Copyright") { Text(Brand.copyright) }
+                LabeledContent(UIStrings.license) { Text(Brand.license) }
+                LabeledContent(UIStrings.engine) { Text(UIStrings.rcloneMIT) }
+                LabeledContent(UIStrings.project) { Link(UIStrings.viewSource, destination: URL(string: Brand.repositoryURL)!) }
+                LabeledContent(UIStrings.copyright) { Text(Brand.copyright) }
             } header: {
-                Text("About")
+                Text(UIStrings.about)
             } footer: {
                 Text(Brand.tagline)
             }
             Section {
-                Text("\(Brand.appName) is open source and delegates all cloud protocols to rclone. Mounts use the rclone NFS engine by default: kext-less, unprivileged, and zero-dependency. FUSE-T or macFUSE can be used instead for local-disk semantics.")
+                Text(UIStrings.openSourceNote)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             } header: {
-                Text("How mounting works")
+                Text(UIStrings.howMountingWorks)
             }
             Section {
-                LabeledContent("rclone") { Link("rclone.org", destination: URL(string: "https://rclone.org")!) }
-                LabeledContent("FUSE-T") { Link("github.com/macos-fuse-t/fuse-t", destination: URL(string: "https://github.com/macos-fuse-t/fuse-t")!) }
+                LabeledContent(UIStrings.rclone) { Link(UIStrings.rcloneWebsite, destination: URL(string: "https://rclone.org")!) }
+                LabeledContent(UIStrings.fuseTCredit) { Link(UIStrings.fuseTGitHub, destination: URL(string: "https://github.com/macos-fuse-t/fuse-t")!) }
             } header: {
-                Text("Credits")
+                Text(UIStrings.credits)
             } footer: {
-                Text("FUSE-T is free for personal use; a commercial license applies when embedding it in a product. \(Brand.appName) only installs it as a system component and drives rclone's own FUSE integration.")
+                Text(UIStrings.fuseTLicenseNote)
             }
         }
         .formStyle(.grouped)

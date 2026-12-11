@@ -89,30 +89,30 @@ struct OnboardingViewTests {
 
         // Fresh state is .checking: bare ProgressViews, no install copy.
         let checkingTexts = allTexts(in: view.body)
-        #expect(checkingTexts.contains("Welcome to OpenMount"))
-        #expect(checkingTexts.contains("rclone engine (required)"))
-        #expect(checkingTexts.contains("FUSE-T (optional)"))
-        #expect(checkingTexts.contains("macFUSE"))
+        #expect(checkingTexts.contains(UIStrings.welcomeTitle.displayString))
+        #expect(checkingTexts.contains(UIStrings.rcloneEngine.displayString))
+        #expect(checkingTexts.contains(UIStrings.fuseT.displayString))
+        #expect(checkingTexts.contains(UIStrings.macFUSE.displayString))
         // The rclone section has no install copy while checking; the
         // FUSE-T and macFUSE badges already read "Not installed".
         #expect(!checkingTexts.contains { $0.contains("rclone is the battle-tested open-source engine") })
 
         // Buttons render before OK: Skip works, Done is disabled.
         let checkingButtons = ViewProbe.buttons(in: view.body).compactMap(\.labelText)
-        #expect(checkingButtons.contains("Skip for now"))
-        #expect(checkingButtons.contains("Done"))
+        #expect(checkingButtons.contains(UIStrings.skipForNow.displayString))
+        #expect(checkingButtons.contains(UIStrings.done.displayString))
 
         await dependencies.refresh()
         let missingTexts = allTexts(in: view.body)
-        #expect(missingTexts.contains("Not installed"))
+        #expect(missingTexts.contains(UIStrings.notInstalled.displayString))
         #expect(missingTexts.contains { $0.contains("rclone is the battle-tested open-source engine") })
-        #expect(missingTexts.contains { $0.contains("OpenMount's default NFS engine needs no FUSE") })
+        #expect(missingTexts.contains { $0.contains("\(Brand.appName)'s default NFS engine needs no FUSE") })
 
         // Skip and Done call the default dismiss action (a safe no-op
         // outside a presentation context).
         let buttons = ViewProbe.buttons(in: view.body)
-        buttons.first { $0.labelText == "Skip for now" }?.tap()
-        buttons.first { $0.labelText == "Done" }?.tap()
+        buttons.first { $0.labelText == UIStrings.skipForNow.displayString }?.tap()
+        buttons.first { $0.labelText == UIStrings.done.displayString }?.tap()
     }
 
     @Test func okStateRendersReadyBadgeAndInstallButtonsStayReachable() async {
@@ -130,7 +130,7 @@ struct OnboardingViewTests {
         let view = makeView(dependencies, fx)
 
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Ready"))
+        #expect(texts.contains(UIStrings.ready.displayString))
         #expect(texts.contains { $0.contains("Installed - rclone v1.2.3 at ") })
         #expect(ViewProbe.imageSymbols(in: view.body).contains("checkmark.circle.fill"))
 
@@ -138,8 +138,8 @@ struct OnboardingViewTests {
         // brewNotFound before any state change; the Download button runs
         // a real download flow against the stubbed transport.
         let buttons = ViewProbe.buttons(in: view.body)
-        buttons.first { $0.labelText == "Install with Homebrew" }?.tap()
-        let download = buttons.first { $0.labelText == "Download (no Homebrew needed)" }
+        buttons.first { $0.labelText == UIStrings.installWithHomebrew.displayString }?.tap()
+        let download = buttons.first { $0.labelText == UIStrings.downloadWithoutHomebrew.displayString }
         download?.tap()
         await waitFor { isFailed(dependencies.rcloneState) }
         #expect(isFailed(dependencies.rcloneState))
@@ -181,12 +181,12 @@ struct OnboardingViewTests {
         let texts = allTexts(in: view.body)
         #expect(texts.contains("stale sign-in"))
         #expect(texts.contains("fuse install failed"))
-        #expect(texts.contains("Working ..."))
+        #expect(texts.contains(UIStrings.working.displayString))
         #expect(ViewProbe.progressLabels(in: view.body).contains(""))
         // Working branches replace the install buttons.
         let labels = ViewProbe.buttons(in: view.body).compactMap(\.labelText)
-        #expect(!labels.contains("Install with Homebrew"))
-        #expect(!labels.contains("Install FUSE-T"))
+        #expect(!labels.contains(UIStrings.installWithHomebrew.displayString))
+        #expect(!labels.contains(UIStrings.installFuseT.displayString))
     }
 
     @Test func fuseTInstallButtonRunsAndSurfacesFailure() async {
@@ -201,7 +201,7 @@ struct OnboardingViewTests {
         let dependencies = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]), session: StubbedSession.make())
         let view = makeView(dependencies, fx)
 
-        let install = ViewProbe.buttons(in: view.body).first { $0.labelText == "Install FUSE-T" }
+        let install = ViewProbe.buttons(in: view.body).first { $0.labelText == UIStrings.installFuseT.displayString }
         install?.tap()
         await waitFor(30) { isFailed(dependencies.fuseTState) }
         #expect(isFailed(dependencies.fuseTState))
@@ -225,6 +225,6 @@ struct OnboardingViewTests {
         await present.refresh()
         #expect(present.macFuseState.isOK)
         let presentTexts = allTexts(in: makeView(present, fx).body)
-        #expect(presentTexts.contains { $0.contains("Detected. OpenMount will use it") })
+        #expect(presentTexts.contains { $0.contains("Detected. \(Brand.appName) will use it") })
     }
 }

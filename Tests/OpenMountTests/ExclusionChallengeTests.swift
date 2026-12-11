@@ -164,7 +164,7 @@ struct ExclusionChallengeTests {
         let cacheDir = world.store.directory.appendingPathComponent("cache", isDirectory: true)
         #expect(!FileManager.default.fileExists(atPath: cacheDir.path))
 
-        let button = probeButtons(in: view.body).first { $0.labelText == "Open cache folder in Finder" }
+        let button = probeButtons(in: view.body).first { $0.labelText == UIStrings.openCacheFolderInFinder.displayString }
         #expect(button != nil)
         button?.tap()
 
@@ -196,7 +196,7 @@ struct ExclusionChallengeTests {
 
         // MenuBarView's footer Quit button.
         let view = MenuBarView(store: world.store, mounts: world.mounts, dependencies: world.dependencies, oauth: world.oauth)
-        let quit = probeButtons(in: view.body).first { $0.labelText == "Quit" }
+        let quit = probeButtons(in: view.body).first { $0.labelText == UIStrings.quit.displayString }
         #expect(quit != nil)
         quit?.tap()
         #expect(delegate.calls == 1)

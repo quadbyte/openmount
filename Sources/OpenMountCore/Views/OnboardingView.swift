@@ -50,8 +50,8 @@ struct OnboardingView: View {
             Divider()
             HStack {
                 Spacer()
-                Button("Skip for now") { dismiss() }
-                Button("Done") { dismiss() }
+                Button(UIStrings.skipForNow) { dismiss() }
+                Button(UIStrings.done) { dismiss() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!dependencies.rcloneState.isOK)
                 }
@@ -62,9 +62,9 @@ struct OnboardingView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Welcome to \(Brand.appName)")
+            Text(UIStrings.welcomeTitle)
                 .font(.title2.weight(.bold))
-            Text("Mount Google Drive, OneDrive, Dropbox, S3 and SFTP as native volumes - powered by rclone, streaming on demand, nothing synced to your whole disk.")
+            Text(UIStrings.onboardingDescription)
                 .font(.callout)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -79,7 +79,7 @@ struct OnboardingView: View {
                 HStack {
                     Image(systemName: "terminal")
                         .font(.title3)
-                    Text("rclone engine (required)")
+                    Text(UIStrings.rcloneEngine)
                         .font(.callout.weight(.semibold))
                     Spacer()
                     stateBadge(dependencies.rcloneState)
@@ -87,7 +87,7 @@ struct OnboardingView: View {
 
                 switch dependencies.rcloneState {
                 case .ok(let path, let version):
-                    Label("Installed - rclone \(version.isEmpty ? "" : "v\(version)") at \(path)", systemImage: "checkmark.circle.fill")
+                    Label(UIStrings.rcloneInstalled(version, at: path), systemImage: "checkmark.circle.fill")
                         .foregroundColor(.green)
                         .font(.caption)
                 case .installing(let step):
@@ -100,7 +100,7 @@ struct OnboardingView: View {
                         .foregroundColor(.red)
                         .font(.caption)
                 case .missing:
-                    Text("rclone is the battle-tested open-source engine behind every mount. \(Brand.appName) installs it into its own Application Support folder (no system changes).")
+                    Text(UIStrings.rcloneIntroduction)
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -117,14 +117,14 @@ struct OnboardingView: View {
                 if rcloneWorking {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Working ...").font(.caption).foregroundColor(.secondary)
+                        Text(UIStrings.working).font(.caption).foregroundColor(.secondary)
                     }
                 } else {
                     HStack(spacing: 12) {
-                        Button("Install with Homebrew") {
+                        Button(UIStrings.installWithHomebrew) {
                             runRcloneInstall { try await dependencies.installRcloneViaHomebrew() }
                         }
-                        Button("Download (no Homebrew needed)") {
+                        Button(UIStrings.downloadWithoutHomebrew) {
                             runRcloneInstall { try await dependencies.installRcloneViaDownload() }
                         }
                         .disabled(dependencies.rcloneState.isOK)
@@ -142,12 +142,12 @@ struct OnboardingView: View {
                 HStack {
                     Image(systemName: "externaldrive")
                         .font(.title3)
-                    Text("FUSE-T (optional)")
+                    Text(UIStrings.fuseT)
                         .font(.callout.weight(.semibold))
                     Spacer()
                     stateBadge(dependencies.fuseTState)
                 }
-                Text("Optional: \(Brand.appName)'s default NFS engine needs no FUSE, no kernel extensions, and no Recovery-Mode changes. FUSE-T only matters if you prefer drives that appear as local disks instead of network volumes.")
+                Text(UIStrings.fuseOptionalNote)
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -161,11 +161,11 @@ struct OnboardingView: View {
                 if fuseWorking {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Working ...").font(.caption).foregroundColor(.secondary)
+                        Text(UIStrings.working).font(.caption).foregroundColor(.secondary)
                     }
                 } else {
                     HStack {
-                        Button("Install FUSE-T") {
+                        Button(UIStrings.installFuseT) {
                             fuseWorking = true
                             fuseError = nil
                             Task {
@@ -192,16 +192,16 @@ struct OnboardingView: View {
                 HStack {
                     Image(systemName: "internaldrive")
                         .font(.title3)
-                    Text("macFUSE")
+                    Text(UIStrings.macFUSE)
                         .font(.callout.weight(.semibold))
                     Spacer()
                     stateBadge(dependencies.macFuseState)
                 }
                 if dependencies.macFuseState.isOK {
-                    Text("Detected. \(Brand.appName) will use it only when a drive is set to the FUSE engine.")
+                    Text(UIStrings.fuseDetected)
                         .font(.caption).foregroundColor(.secondary)
                 } else {
-                    Text("Not installed. Installing macFUSE requires lowering system security (Recovery Mode) on Apple Silicon; \(Brand.appName) never does that for you. Use the NFS engine or FUSE-T instead.")
+                    Text(UIStrings.macFUSENotInstalled)
                         .font(.caption).foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -214,10 +214,10 @@ struct OnboardingView: View {
             switch state {
             case .ok:
                 Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
-                Text("Ready").font(.caption).foregroundColor(.green)
+                Text(UIStrings.ready).font(.caption).foregroundColor(.green)
             case .missing:
                 Image(systemName: "circle.dashed").foregroundColor(.secondary)
-                Text("Not installed").font(.caption).foregroundColor(.secondary)
+                Text(UIStrings.notInstalled).font(.caption).foregroundColor(.secondary)
             case .installing:
                 ProgressView().controlSize(.mini)
             case .failed:

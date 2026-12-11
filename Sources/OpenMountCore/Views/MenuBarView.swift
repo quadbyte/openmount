@@ -42,12 +42,12 @@ struct MenuBarView: View {
             header
             Divider()
             if case .failed(let message) = dependencies.rcloneState {
-                banner(icon: "exclamationmark.triangle", text: "rclone problem: \(message)", tint: .red)
+                banner(icon: "exclamationmark.triangle", text: UIStrings.rcloneProblem(message), tint: .red)
             } else if !dependencies.rcloneState.isOK {
                 dependencyBanner
             }
             if !mounts.networkOnline {
-                banner(icon: "wifi.slash", text: "Network offline - drives may be unresponsive", tint: .orange)
+                banner(icon: "wifi.slash", text: UIStrings.networkOfflineBanner, tint: .orange)
             }
             if dependencies.rcloneState.isOK {
                 if store.drives.isEmpty {
@@ -75,13 +75,13 @@ struct MenuBarView: View {
             } label: {
                 Image(systemName: "plus")
             }
-            .help("Add a cloud drive")
+            .help(UIStrings.addCloudDrive)
             Button {
                 openWindow(id: "settings")
             } label: {
                 Image(systemName: "gearshape")
             }
-            .help("Settings")
+            .help(UIStrings.settings)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -93,10 +93,10 @@ struct MenuBarView: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundColor(.orange)
-            Text("rclone is not installed")
+            Text(UIStrings.rcloneNotInstalled)
                 .font(.callout)
             Spacer()
-            Button("Get Started") {
+            Button(UIStrings.getStarted) {
                 openWindow(id: "onboarding")
             }
             .controlSize(.small)
@@ -151,13 +151,13 @@ struct MenuBarView: View {
                 .font(.system(size: 34))
                 .foregroundColor(.secondary)
                 .padding(.top, 18)
-            Text("No cloud drives yet")
+            Text(UIStrings.noDrivesYet)
                 .font(.callout.weight(.medium))
-            Text("Mount Google Drive, OneDrive, Dropbox, S3 or SFTP as a volume on your Mac.")
+            Text(UIStrings.noDrivesHint)
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Add Connection") {
+            Button(UIStrings.addConnection) {
                 onNewConnection?()
                 openWindow(id: "add-connection")
             }
@@ -171,19 +171,19 @@ struct MenuBarView: View {
 
     private var footer: some View {
         HStack(spacing: 14) {
-            Button("Eject All") {
+            Button(UIStrings.ejectAll) {
                 Task { await mounts.ejectAll() }
             }
             .disabled(!store.drives.contains { mounts.phase(for: $0.id) == .mounted })
             Spacer()
-            Text("\(store.drives.filter { mounts.phase(for: $0.id) == .mounted }.count)/\(store.drives.count) mounted")
+            Text(UIStrings.mountedRatio(store.drives.filter { mounts.phase(for: $0.id) == .mounted }.count, store.drives.count))
                 .font(.caption)
                 .foregroundColor(.secondary)
             Spacer()
-            Button("Settings") {
+            Button(UIStrings.settings) {
                 openWindow(id: "settings")
             }
-            Button("Quit") {
+            Button(UIStrings.quit) {
                 NSApp.terminate(nil)
             }
         }
@@ -241,10 +241,10 @@ struct DriveRow: View {
                         Image(systemName: "lock")
                             .font(.caption2)
                             .foregroundColor(.secondary)
-                            .help("Encrypted with rclone crypt")
+                            .help(UIStrings.encryptedWithCrypt)
                     }
                     if drive.readOnly {
-                        Text("RO").font(.caption2)
+                        Text(UIStrings.readOnly).font(.caption2)
                             .foregroundColor(.secondary)
                             .padding(.horizontal, 3)
                             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.secondary.opacity(0.4)))
@@ -262,7 +262,7 @@ struct DriveRow: View {
                                 .foregroundColor(.secondary)
                         }
                         if drive.accountLabel != nil, drive.sanitizedRemotePath != nil {
-                            Text("·").foregroundColor(.secondary)
+                            Text("·").foregroundColor(.secondary) // ui-strings:allow - separator glyph, not copy
                         }
                         if let remotePath = drive.sanitizedRemotePath {
                             Text(remotePath)
@@ -277,7 +277,7 @@ struct DriveRow: View {
                 if let cacheBytes = runtime.cacheBytes,
                    store.settings.showCacheUsage,
                    runtime.phase == .mounted {
-                    Text("VFS cache \(SizeFormatter.string(fromBytes: cacheBytes))")
+                    Text(UIStrings.vfsCacheUsage(SizeFormatter.string(fromBytes: cacheBytes)))
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
@@ -294,52 +294,52 @@ struct DriveRow: View {
             }
         }
         .contextMenu {
-            Button("Edit Drive...") {
+            Button(UIStrings.editDrive) {
                 onEditDrive?(drive)
                 openWindow(id: "add-connection")
             }
-            .help("Change this drive's name, folder, engine, cache, or schedule without removing it")
-            Button("Open in Finder") {
+            .help(UIStrings.editDriveHelp)
+            Button(UIStrings.openInFinder) {
                 mounts.openInFinder(drive)
             }
             .disabled(runtime.phase != .mounted)
             if drive.provider.authKind == .oauth, runtime.phase == .unmounted || runtime.phase.isFailure {
-                Button("Fix sign-in...") {
+                Button(UIStrings.fixSignIn) {
                     Task { await mounts.reauthorize(drive, oauth: oauth) }
                 }
-                .help("Opens the provider's sign-in page again and stores the fresh token for this account, then remounts")
+                .help(UIStrings.fixSignInHelp)
             }
             if case .failed = runtime.phase {
-                Button("Show Error Log") { showLog = true }
+                Button(UIStrings.showErrorLog) { showLog = true }
             }
             if runtime.phase == .mounted || runtime.phase == .unmounting {
-                Button("Show Upload Queue...") { showQueue = true }
-                    .help("Pending uploads, retries, and failures from this drive's log")
+                Button(UIStrings.showUploadQueue) { showQueue = true }
+                    .help(UIStrings.showUploadQueueHelp)
             }
             if runtime.phase == .mounted {
-                Button("Refresh Folder...") {
+                Button(UIStrings.refreshFolder) {
                     chooseFolderToRefresh()
                 }
-                Button("Force Unmount") {
+                Button(UIStrings.forceUnmount) {
                     Task { await mounts.unmount(drive, force: true) }
                 }
             }
             if runtime.phase == .unmounting, runtime.uploadsPending != nil {
-                Button("Stop waiting for uploads") {
+                Button(UIStrings.stopWaiting) {
                     mounts.skipUploadDrain(for: drive.id)
                 }
-                .help("Ends the upload drain at its next check; the unmount then proceeds with the pending uploads aborted")
+                .help(UIStrings.stopWaitingHelp)
             }
             Divider()
-            Button("Remove Drive...", role: .destructive) {
+            Button(UIStrings.removeDrive, role: .destructive) {
                 confirmRemoval = true
             }
             .disabled(runtime.phase == .mounted || runtime.phase.isBusy)
         }
         .sheet(isPresented: $showLog, content: makeErrorLogSheet)
         .sheet(isPresented: $showQueue, content: makeQueueSheet)
-        .alert("Remove \(drive.name)?", isPresented: $confirmRemoval) {
-            Button("Remove", role: .destructive) {
+        .alert(UIStrings.removeDriveTitle(drive.name), isPresented: $confirmRemoval) {
+            Button(UIStrings.confirmRemoval, role: .destructive) {
                 Task {
                     do {
                         try await mounts.deleteDrive(drive, force: true)
@@ -352,13 +352,13 @@ struct DriveRow: View {
                     }
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(UIStrings.cancel, role: .cancel) {}
         } message: {
             let others = store.drivesSharingRemote(drive.remoteName, excluding: drive.id)
             if others.isEmpty {
-                Text("This deletes the connection settings (rclone remote). Files already uploaded to the cloud are untouched.")
+                Text(UIStrings.removeFromCloudOnly)
             } else {
-                Text("Only this drive is removed; the account's sign-in is kept because \(others.count) other drive\(others.count == 1 ? "" : "s") still use\(others.count == 1 ? "s" : "") it. Files already uploaded to the cloud are untouched.")
+                Text(UIStrings.accountKeptExplanation(others.count))
             }
         }
     }
@@ -375,7 +375,7 @@ struct DriveRow: View {
         guard mounts.canRefreshFolders(drive) else {
             mounts.reportRefreshFailure(
                 drive,
-                RcloneError.unexpectedMountState("Eject and remount this drive in \(Brand.appName) to refresh folders.")
+                RcloneError.unexpectedMountState(UIStrings.refreshFoldersHint)
             )
             return
         }
@@ -400,9 +400,9 @@ struct DriveRow: View {
 
     static func refreshFolderPanel(for drive: CloudDrive) -> NSOpenPanel {
         let panel = NSOpenPanel()
-        panel.title = "Refresh a Folder on \(drive.name)"
-        panel.message = "Choose a folder to reload its listing from the server."
-        panel.prompt = "Refresh"
+        panel.title = UIStrings.refreshFolderPanelTitle(drive.name)
+        panel.message = UIStrings.refreshFolderPanelMessage
+        panel.prompt = UIStrings.refreshFolderPrompt
         panel.directoryURL = URL(fileURLWithPath: drive.mountPath, isDirectory: true)
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

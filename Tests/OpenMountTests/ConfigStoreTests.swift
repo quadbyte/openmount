@@ -95,11 +95,11 @@ final class ConfigStoreTests {
         let drive = CloudDrive(name: "Google Drive", remoteName: first, provider: .googleDrive, mountPath: "/Volumes/Google Drive")
         store.upsert(drive)
 
-        #expect(store.uniqueRemoteName(base: "Google Drive") == "google-drive-2")
+        #expect(store.uniqueRemoteName(base: "Google Drive") == "google-drive-2") // ui-strings:allow - fixture data, not app copy
 
         let second = CloudDrive(name: "Google Drive 2", remoteName: "google-drive-2", provider: .googleDrive, mountPath: "/Volumes/Google Drive 2")
         store.upsert(second)
-        #expect(store.uniqueRemoteName(base: "Google Drive") == "google-drive-3")
+        #expect(store.uniqueRemoteName(base: "Google Drive") == "google-drive-3") // ui-strings:allow - fixture data, not app copy
     }
 
     @Test func uniqueVolumeNameDisambiguates() {
@@ -339,7 +339,7 @@ final class ConfigStoreTests {
         store.upsert(c)
 
         let accounts = store.existingAccounts(for: .googleDrive)
-        #expect(accounts.map(\.title) == ["Google Drive", "Personal"])
-        #expect(accounts.map(\.firstDriveName) == ["Google Drive", "Personal"])
+        #expect(accounts.map(\.title) == ["Google Drive", "Personal"]) // ui-strings:allow - fixture data, not app copy
+        #expect(accounts.map(\.firstDriveName) == ["Google Drive", "Personal"]) // ui-strings:allow - fixture data, not app copy
     }
 }

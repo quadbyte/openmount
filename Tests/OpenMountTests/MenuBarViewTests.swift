@@ -176,7 +176,7 @@ struct MenuBarViewTests {
         #expect(texts.contains("rclone problem: Install failed: brew: command failed"))
         #expect(ViewProbe.imageSymbols(in: view.body).contains("exclamationmark.triangle"))
         // The error banner replaces the generic dependency banner.
-        #expect(!texts.contains("rclone is not installed"))
+        #expect(!texts.contains(UIStrings.rcloneNotInstalled.displayString))
     }
 
     @Test func missingRcloneShowsDependencyBanner() async {
@@ -189,8 +189,8 @@ struct MenuBarViewTests {
             oauth: world.oauth
         )
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("rclone is not installed"))
-        let getStarted = ViewProbe.buttons(in: view.body).first { $0.labelText == "Get Started" }
+        #expect(texts.contains(UIStrings.rcloneNotInstalled.displayString))
+        let getStarted = ViewProbe.buttons(in: view.body).first { $0.labelText == UIStrings.getStarted.displayString }
         getStarted?.tap()
     }
 
@@ -204,7 +204,7 @@ struct MenuBarViewTests {
             oauth: world.oauth
         )
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Network offline - drives may be unresponsive"))
+        #expect(texts.contains(UIStrings.networkOfflineBanner))
         #expect(ViewProbe.imageSymbols(in: view.body).contains("wifi.slash"))
     }
 
@@ -218,9 +218,9 @@ struct MenuBarViewTests {
             oauth: world.oauth
         )
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("No cloud drives yet"))
-        #expect(texts.contains("Mount Google Drive, OneDrive, Dropbox, S3 or SFTP as a volume on your Mac."))
-        let add = ViewProbe.buttons(in: view.body).first { $0.labelText == "Add Connection" }
+        #expect(texts.contains(UIStrings.noDrivesYet.displayString))
+        #expect(texts.contains(UIStrings.noDrivesHint.displayString))
+        let add = ViewProbe.buttons(in: view.body).first { $0.labelText == UIStrings.addConnection.displayString }
         add?.tap()
     }
 
@@ -237,19 +237,19 @@ struct MenuBarViewTests {
         )
         let texts = allTexts(in: view.body)
         #expect(texts.contains("0/2 mounted"))
-        #expect(!texts.contains("No cloud drives yet"))
+        #expect(!texts.contains(UIStrings.noDrivesYet.displayString))
 
         // Eject All with nothing mounted is a no-op that completes fast.
-        let eject = ViewProbe.buttons(in: view.body).first { $0.labelText == "Eject All" }
+        let eject = ViewProbe.buttons(in: view.body).first { $0.labelText == UIStrings.ejectAll.displayString }
         eject?.tap()
         try? await Task.sleep(nanoseconds: 100_000_000)
 
-        let settings = ViewProbe.buttons(in: view.body).first { $0.labelText == "Settings" }
+        let settings = ViewProbe.buttons(in: view.body).first { $0.labelText == UIStrings.settings.displayString }
         settings?.tap()
 
         // The Quit button must exist but is never tapped here: NSApp
         // terminate would end the probe process (see coverage notes).
-        #expect(ViewProbe.buttons(in: view.body).contains { $0.labelText == "Quit" })
+        #expect(ViewProbe.buttons(in: view.body).contains { $0.labelText == UIStrings.quit.displayString })
     }
 
     @Test func footerCountsMountedDrives() async {
@@ -316,20 +316,20 @@ struct MenuBarViewTests {
         #expect(allTexts(in: row.body).contains("Test Drive"))
         let statusTexts = ViewProbe.findAll(row.body, of: DriveStatusText.self)
             .flatMap { allTexts(in: $0.body) }
-        #expect(statusTexts == ["Unmounted"])
+        #expect(statusTexts == [UIStrings.unmounted.displayString])
         let icons = ViewProbe.findAll(row.body, of: ProviderIcon.self)
         #expect(icons.count == 1)
         #expect(ViewProbe.imageSymbols(in: icons[0].body) == ["externaldrive.badge.icloud"])
-        #expect(!texts.contains("RO"))
+        #expect(!texts.contains(UIStrings.readOnly.displayString))
 
         // The context menu (evaluated eagerly during render) exposes the
         // unmounted OAuth actions plus the alert content.
         let labels = ViewProbe.buttons(in: row.body).compactMap(\.labelText)
-        #expect(labels.contains("Open in Finder"))
-        #expect(labels.contains("Fix sign-in..."))
-        #expect(labels.contains("Remove Drive..."))
-        #expect(labels.contains("Remove"))
-        #expect(labels.contains("Cancel"))
+        #expect(labels.contains(UIStrings.openInFinder.displayString))
+        #expect(labels.contains(UIStrings.fixSignIn.displayString))
+        #expect(labels.contains(UIStrings.removeDrive.displayString))
+        #expect(labels.contains(UIStrings.confirmRemoval.displayString))
+        #expect(labels.contains(UIStrings.cancel.displayString))
     }
 
     @Test func driveRowShowsCryptReadOnlyAccountAndRemotePath() async {
@@ -344,7 +344,7 @@ struct MenuBarViewTests {
         let row = makeRow(fx, world: world, drive: drive, runtime: DriveRuntime())
         let texts = allTexts(in: row.body)
         #expect(texts.contains("Vault"))
-        #expect(texts.contains("RO"))
+        #expect(texts.contains(UIStrings.readOnly.displayString))
         #expect(texts.contains("user@example.com"))
         #expect(texts.contains("Photos"))
         #expect(ViewProbe.imageSymbols(in: row.body).contains("lock"))
@@ -396,7 +396,7 @@ struct MenuBarViewTests {
             .flatMap { allTexts(in: $0.body) }
         #expect(statusTexts == ["Error: disk error"])
 
-        let showLog = ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Error Log" }
+        let showLog = ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.showErrorLog.displayString }
         #expect(showLog != nil)
         showLog?.tap()
         #expect(allTexts(in: row.makeErrorLogSheet().body).contains("rclone log - Test Drive"))
@@ -419,7 +419,7 @@ struct MenuBarViewTests {
         )
 
         // The context menu carries the queue item for mounted drives.
-        let queueButton = ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Upload Queue..." }
+        let queueButton = ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.showUploadQueue.displayString }
         #expect(queueButton != nil)
         queueButton?.tap()
 
@@ -443,7 +443,7 @@ struct MenuBarViewTests {
 
         // Unmounted rows do not offer the queue item.
         let unmountedRow = makeRow(fx, world: world, drive: makeDrive(fx), runtime: DriveRuntime())
-        #expect(ViewProbe.buttons(in: unmountedRow.body).first { $0.labelText == "Show Upload Queue..." } == nil)
+        #expect(ViewProbe.buttons(in: unmountedRow.body).first { $0.labelText == UIStrings.showUploadQueue.displayString } == nil)
     }
 
     @Test func driveRowUnmountingShowsUploadQueueItem() {
@@ -455,7 +455,7 @@ struct MenuBarViewTests {
             runtime: DriveRuntime(phase: .unmounting, uploadsPending: 4)
         )
         // The drain phase is exactly when the queue view matters most.
-        #expect(ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Upload Queue..." } != nil)
+        #expect(ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.showUploadQueue.displayString } != nil)
         #expect(allTexts(in: row.makeQueueSheet().body).contains("uploading 4"))
     }
 
@@ -480,7 +480,7 @@ struct MenuBarViewTests {
         let world = makeWorld(fx)
         let drive = makeDrive(fx)
         let row = makeRow(fx, world: world, drive: drive, runtime: DriveRuntime())
-        let fix = ViewProbe.buttons(in: row.body).first { $0.labelText == "Fix sign-in..." }
+        let fix = ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.fixSignIn.displayString }
         fix?.tap()
         // reauthorize fails fast: no rclone binary to run the flow with.
         await waitFor { world.mounts.phase(for: drive.id).isFailure }
@@ -506,17 +506,17 @@ struct MenuBarViewTests {
 
         #expect(row.mountToggle.wrappedValue == true)
         let buttons = ViewProbe.buttons(in: row.body)
-        #expect(buttons.contains { $0.labelText == "Force Unmount" })
-        #expect(!buttons.contains { $0.labelText == "Fix sign-in..." })
+        #expect(buttons.contains { $0.labelText == UIStrings.forceUnmount.displayString })
+        #expect(!buttons.contains { $0.labelText == UIStrings.fixSignIn.displayString })
 
-        buttons.first { $0.labelText == "Force Unmount" }?.tap()
+        buttons.first { $0.labelText == UIStrings.forceUnmount.displayString }?.tap()
         await waitFor { world.mounts.phase(for: drive.id) == .unmounted }
         #expect(world.mounts.phase(for: drive.id) == .unmounted)
 
         // Open in Finder on a missing path is a harmless no-op; the
         // remove button only flips local @State.
-        ViewProbe.buttons(in: row.body).first { $0.labelText == "Open in Finder" }?.tap()
-        ViewProbe.buttons(in: row.body).first { $0.labelText == "Remove Drive..." }?.tap()
+        ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.openInFinder.displayString }?.tap()
+        ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.removeDrive.displayString }?.tap()
     }
 
     @Test func contextMenuOffersStoppingTheUploadDrainOnlyWhileUploadsArePending() {
@@ -529,11 +529,11 @@ struct MenuBarViewTests {
             runtime: DriveRuntime(phase: .unmounting, uploadsPending: 3)
         )
         #expect(
-            ViewProbe.buttons(in: draining.body).contains { $0.labelText == "Stop waiting for uploads" }
+            ViewProbe.buttons(in: draining.body).contains { $0.labelText == UIStrings.stopWaiting.displayString }
         )
         let plain = makeRow(fx, world: world, drive: drive, runtime: DriveRuntime(phase: .unmounting))
         #expect(
-            !ViewProbe.buttons(in: plain.body).contains { $0.labelText == "Stop waiting for uploads" }
+            !ViewProbe.buttons(in: plain.body).contains { $0.labelText == UIStrings.stopWaiting.displayString }
         )
     }
 
@@ -549,7 +549,7 @@ struct MenuBarViewTests {
         // A mounted row with in-flight uploads shows the count in the
         // status line; the stop item belongs to the unmount drain only.
         #expect(
-            !ViewProbe.buttons(in: row.body).contains { $0.labelText == "Stop waiting for uploads" }
+            !ViewProbe.buttons(in: row.body).contains { $0.labelText == UIStrings.stopWaiting.displayString }
         )
     }
 
@@ -562,7 +562,7 @@ struct MenuBarViewTests {
             fx, world: world, drive: drive,
             runtime: DriveRuntime(phase: .unmounting, uploadsPending: 3)
         )
-        ViewProbe.buttons(in: row.body).first { $0.labelText == "Stop waiting for uploads" }?.tap()
+        ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.stopWaiting.displayString }?.tap()
         #expect(world.mounts.uploadDrainSkips.contains(drive.id))
     }
 
@@ -581,7 +581,7 @@ struct MenuBarViewTests {
             onNewConnection: { cleared = true }
         )
         ViewProbe.buttons(in: view.body)
-            .first { $0.labelText == "Add Connection" }?.tap()
+            .first { $0.labelText == UIStrings.addConnection.displayString }?.tap()
         #expect(cleared)
     }
 
@@ -605,7 +605,7 @@ struct MenuBarViewTests {
             onEditDrive: { recorded.last = $0 }
         )
         _ = row
-        let edit = ViewProbe.buttons(in: rowWithEdit.body).first { $0.labelText == "Edit Drive..." }
+        let edit = ViewProbe.buttons(in: rowWithEdit.body).first { $0.labelText == UIStrings.editDrive.displayString }
         #expect(edit != nil)
         edit?.tap()
         #expect(recorded.last?.id == drive.id)
@@ -640,8 +640,8 @@ struct MenuBarViewTests {
             }
         )
         let idleButtons = ViewProbe.buttons(in: idleRow.body)
-        #expect(idleButtons.contains { $0.labelText == "Refresh Folder..." })
-        idleButtons.first { $0.labelText == "Refresh Folder..." }?.tap()
+        #expect(idleButtons.contains { $0.labelText == UIStrings.refreshFolder.displayString })
+        idleButtons.first { $0.labelText == UIStrings.refreshFolder.displayString }?.tap()
         #expect(idleWorld.mounts.phase(for: drive.id) == .unmounted)
 
         // Mounted drive with active RC: exercise cancel, valid refresh, and error.
@@ -718,12 +718,12 @@ struct MenuBarViewTests {
 
         // 1. Cancel picker.
         let cancelRow = makeRow(fx, world: mountedWorld, drive: drive, runtime: mountedRuntime, pickRefreshFolder: { _ in nil })
-        ViewProbe.buttons(in: cancelRow.body).first { $0.labelText == "Refresh Folder..." }?.tap()
+        ViewProbe.buttons(in: cancelRow.body).first { $0.labelText == UIStrings.refreshFolder.displayString }?.tap()
 
         // 2. Pick a folder outside the drive to trigger catch -> reportRefreshFailure.
         let outside = fx.root.appendingPathComponent("Outside", isDirectory: true)
         let errRow = makeRow(fx, world: mountedWorld, drive: drive, runtime: mountedRuntime, pickRefreshFolder: { _ in outside })
-        ViewProbe.buttons(in: errRow.body).first { $0.labelText == "Refresh Folder..." }?.tap()
+        ViewProbe.buttons(in: errRow.body).first { $0.labelText == UIStrings.refreshFolder.displayString }?.tap()
         await waitFor { mounts.runtime(for: drive.id).lastError != nil }
         #expect(mounts.runtime(for: drive.id).lastError != nil)
         #expect(mounts.phase(for: drive.id) == .mounted)
@@ -731,7 +731,7 @@ struct MenuBarViewTests {
         // 3. Pick subfolder inside the drive -> refresh succeeds and clears warning.
         let sub = URL(fileURLWithPath: drive.mountPath, isDirectory: true).appendingPathComponent("Sub", isDirectory: true)
         let okRow = makeRow(fx, world: mountedWorld, drive: drive, runtime: mountedRuntime, pickRefreshFolder: { _ in sub })
-        ViewProbe.buttons(in: okRow.body).first { $0.labelText == "Refresh Folder..." }?.tap()
+        ViewProbe.buttons(in: okRow.body).first { $0.labelText == UIStrings.refreshFolder.displayString }?.tap()
         await waitFor { mounts.runtime(for: drive.id).lastError == nil }
         #expect(mounts.runtime(for: drive.id).lastError == nil)
         #expect(mounts.phase(for: drive.id) == .mounted)
@@ -748,7 +748,7 @@ struct MenuBarViewTests {
         let row = makeRow(fx, world: world, drive: drive, runtime: DriveRuntime())
         #expect(allTexts(in: row.body).contains { $0.contains("This deletes the connection settings") })
 
-        let remove = ViewProbe.buttons(in: row.body).first { $0.labelText == "Remove" }
+        let remove = ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.confirmRemoval.displayString }
         remove?.tap()
         // deleteDrive without an rclone binary throws; the row surfaces
         // the real reason via reportRemovalFailure.
@@ -756,7 +756,7 @@ struct MenuBarViewTests {
         #expect(world.mounts.phase(for: drive.id).isFailure)
         #expect(world.store.drives.contains { $0.id == drive.id })
 
-        let cancel = ViewProbe.buttons(in: row.body).first { $0.labelText == "Cancel" }
+        let cancel = ViewProbe.buttons(in: row.body).first { $0.labelText == UIStrings.cancel.displayString }
         cancel?.tap()
     }
 

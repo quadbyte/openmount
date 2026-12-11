@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
         await mounts.reconcileAtLaunch()
         await mounts.mountDrivesFlaggedForLogin()
         let driveCount = store.drives.count
-        Log.app.info("\(Brand.appName) started (\(driveCount) drive(s) configured)")
+        Log.app.info("\(Brand.appName) started (\(driveCount) drive(s) configured)") // ui-strings:allow - log line, not user-facing
     }
 }
 
@@ -86,7 +86,7 @@ struct OpenMountApp: App {
     @StateObject private var model = AppModel.shared
 
     var body: some Scene {
-        Window("New Connection", id: "add-connection") {
+        Window(UIStrings.newConnectionWindowTitle, id: "add-connection") {
             AddConnectionView(
                 store: model.store,
                 mounts: model.mounts,
@@ -104,7 +104,7 @@ struct OpenMountApp: App {
         .windowResizability(.contentSize)
         .defaultPosition(.center)
 
-        Window("\(Brand.appName) Settings", id: "settings") {
+        Window(UIStrings.settingsWindowTitle, id: "settings") {
             SettingsView(
                 store: model.store,
                 dependencies: model.dependencies,
@@ -116,7 +116,7 @@ struct OpenMountApp: App {
         .windowResizability(.contentSize)
         .defaultPosition(.center)
 
-        Window("Get Started", id: "onboarding") {
+        Window(UIStrings.onboardingWindowTitle, id: "onboarding") {
             OnboardingView(dependencies: model.dependencies, mounts: model.mounts)
         }
         .windowResizability(.contentSize)
@@ -182,7 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Titles of the app's SwiftUI utility scenes.
     private static let utilityWindowTitles = [
-        "New Connection", "\(Brand.appName) Settings", "Get Started",
+        UIStrings.newConnectionWindowTitle, UIStrings.settingsWindowTitle, UIStrings.onboardingWindowTitle,
     ]
 
     /// Centers a window on a screen's visible frame.

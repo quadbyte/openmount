@@ -297,10 +297,10 @@ struct SettingsViewTests {
             rclone: world.rclone
         )
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("General"))
-        #expect(texts.contains("Engine"))
-        #expect(texts.contains("Cache"))
-        #expect(texts.contains("About"))
+        #expect(texts.contains(UIStrings.general.displayString))
+        #expect(texts.contains(UIStrings.engine.displayString))
+        #expect(texts.contains(UIStrings.cache.displayString))
+        #expect(texts.contains(UIStrings.about.displayString))
         #expect(ViewProbe.imageSymbols(in: view.body).contains("gearshape"))
         #expect(ViewProbe.imageSymbols(in: view.body).contains("terminal"))
         #expect(ViewProbe.imageSymbols(in: view.body).contains("internaldrive"))
@@ -322,24 +322,24 @@ struct SettingsViewTests {
             loginError: nil
         )
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Startup"))
-        #expect(texts.contains("Behavior"))
-        #expect(texts.contains("Menu bar"))
-        #expect(texts.contains("Re-mount drives after wake / network recovery"))
-        #expect(texts.contains("Unmount all drives when OpenMount quits"))
-        #expect(texts.contains("Show VFS cache usage in the drive list"))
+        #expect(texts.contains(UIStrings.startup.displayString))
+        #expect(texts.contains(UIStrings.behavior.displayString))
+        #expect(texts.contains(UIStrings.menuBar.displayString))
+        #expect(texts.contains(UIStrings.remountOnWake.displayString))
+        #expect(texts.contains(UIStrings.unmountOnQuit.displayString))
+        #expect(texts.contains(UIStrings.showCacheUsage.displayString))
         #expect(texts.contains("Active - OpenMount starts at login"))
-        #expect(texts.contains { $0.contains("By default mounts keep running when OpenMount quits") })
+        #expect(texts.contains { $0.contains("By default mounts keep running when \(Brand.appName) quits") })
 
         // The four toggles render (labels match the store-backed
         // settings; the binding wiring itself is compiler-checked
         // $store.settings paths, and ToggleState is reflection-opaque).
         let rows = toggleRows(in: view.body)
         #expect(rows.count == 4)
-        #expect(rows.contains("Re-mount drives after wake / network recovery"))
-        #expect(rows.contains("Unmount all drives when OpenMount quits"))
-        #expect(rows.contains("Show VFS cache usage in the drive list"))
-        #expect(rows.contains("Start OpenMount at login"))
+        #expect(rows.contains(UIStrings.remountOnWake.displayString))
+        #expect(rows.contains(UIStrings.unmountOnQuit.displayString))
+        #expect(rows.contains(UIStrings.showCacheUsage.displayString))
+        #expect(rows.contains(UIStrings.startAtLogin.displayString))
         // The store carries the defaults those toggles display.
         #expect(world.store.settings.remountOnWake == true)
         #expect(world.store.settings.unmountAllOnQuit == false)
@@ -410,14 +410,14 @@ struct SettingsViewTests {
         let world = makeWorld(fx)
         let view = BinariesSettingsTab(store: world.store, dependencies: world.dependencies, rclone: world.rclone)
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Checking ..."))
+        #expect(texts.contains(UIStrings.checking.displayString))
         #expect(ViewProbe.progressLabels(in: view.body).contains(""))
-        #expect(probeButtons(in: view.body).contains { $0.labelText == "Re-detect" })
+        #expect(probeButtons(in: view.body).contains { $0.labelText == UIStrings.reDetect.displayString })
         #expect(texts.contains { $0.contains("Search order: custom path below") })
-        #expect(texts.contains("FUSE backends (optional)"))
+        #expect(texts.contains(UIStrings.fuseBackends.displayString))
         #expect(texts.contains { $0.contains(DependencyManager.brewTapCommand) })
-        #expect(texts.contains("Custom rclone location"))
-        #expect(texts.contains("/path/to/rclone"))
+        #expect(texts.contains(UIStrings.customRclone.displayString))
+        #expect(texts.contains(UIStrings.rclonePathPlaceholder.displayString))
     }
 
     @Test func engineTabMissingStateInstallsAndUseThisPathPersists() async {
@@ -432,22 +432,22 @@ struct SettingsViewTests {
             customPath: ""
         )
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Not installed"))
+        #expect(texts.contains(UIStrings.notInstalled.displayString))
         #expect(ViewProbe.imageSymbols(in: view.body).contains("circle.dashed"))
 
         let buttons = probeButtons(in: view.body)
-        #expect(buttons.contains { $0.labelText == "Install with Homebrew" })
-        #expect(buttons.contains { $0.labelText == "Download" })
+        #expect(buttons.contains { $0.labelText == UIStrings.installWithHomebrew.displayString })
+        #expect(buttons.contains { $0.labelText == UIStrings.download.displayString })
 
         // No brew around: locateBrew fails fast before any state change.
-        buttons.first { $0.labelText == "Install with Homebrew" }?.tap()
+        buttons.first { $0.labelText == UIStrings.installWithHomebrew.displayString }?.tap()
         // Download against a stubbed session with no canned reply fails
         // at transport (or at the missing unzip binary); the catch
         // records the message either way.
-        buttons.first { $0.labelText == "Download" }?.tap()
+        buttons.first { $0.labelText == UIStrings.download.displayString }?.tap()
 
         // Re-detect runs the locator again (still missing).
-        probeButtons(in: view.body).first { $0.labelText == "Re-detect" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.reDetect.displayString }?.tap()
         await waitFor {
             if case .missing = world.dependencies.rcloneState { return true }
             return false
@@ -468,7 +468,7 @@ struct SettingsViewTests {
             rclone: world.rclone,
             customPath: fakeRclone.path
         )
-        probeButtons(in: withPath.body).first { $0.labelText == "Use this path" }?.tap()
+        probeButtons(in: withPath.body).first { $0.labelText == UIStrings.useThisPath.displayString }?.tap()
         await waitFor { world.dependencies.rcloneState.isOK }
         #expect(world.store.settings.preferredRclonePath == fakeRclone.path)
         if case .ok(let path, _) = world.dependencies.rcloneState {
@@ -499,7 +499,7 @@ struct SettingsViewTests {
 
         // Managed path: the update button renders; tapping it runs
         // selfupdate against the fake (exit 0) then re-detects.
-        let update = probeButtons(in: view.body).first { $0.labelText == "Check for rclone updates" }
+        let update = probeButtons(in: view.body).first { $0.labelText == UIStrings.checkForRcloneUpdates.displayString }
         #expect(update != nil)
         update?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("selfupdate") } }
@@ -514,7 +514,7 @@ struct SettingsViewTests {
         await world.dependencies.refresh()
 
         let view = BinariesSettingsTab(store: world.store, dependencies: world.dependencies, rclone: world.rclone)
-        #expect(!probeButtons(in: view.body).contains { $0.labelText == "Check for rclone updates" })
+        #expect(!probeButtons(in: view.body).contains { $0.labelText == UIStrings.checkForRcloneUpdates.displayString })
         let texts = allTexts(in: view.body)
         #expect(texts.contains { $0.contains("rclone v1.2.3") })
     }
@@ -557,7 +557,7 @@ struct SettingsViewTests {
         let ok = BinariesSettingsTab(
             store: world.store, dependencies: world.dependencies,
             rclone: world.rclone, message: "rclone installed.")
-        #expect(allTexts(in: ok.body).contains("rclone installed."))
+        #expect(allTexts(in: ok.body).contains("rclone installed."))  // ui-strings:allow - test-supplied input, not app copy
         #expect(ViewProbe.imageSymbols(in: ok.body).contains("checkmark.circle"))
     }
 
@@ -568,7 +568,7 @@ struct SettingsViewTests {
         let view = CacheSettingsTab(
             store: world.store, mounts: world.mounts,
             legacyCacheRoot: fx.root, message: "Cache cleared.")
-        #expect(allTexts(in: view.body).contains("Cache cleared."))
+        #expect(allTexts(in: view.body).contains("Cache cleared."))  // ui-strings:allow - test-supplied input, not app copy
     }
 
     @Test func engineTabFuseRowsRenderDetectedWhenPresent() async {
@@ -588,7 +588,7 @@ struct SettingsViewTests {
         let view = BinariesSettingsTab(
             store: world.store, dependencies: world.dependencies, rclone: world.rclone)
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Detected"))
+        #expect(texts.contains(UIStrings.detected.displayString))
     }
 
     @Test func engineTabFuseRowsCoverMissingAndFailureStates() async {
@@ -597,9 +597,9 @@ struct SettingsViewTests {
         let world = makeWorld(fx)
         let view = BinariesSettingsTab(store: world.store, dependencies: world.dependencies, rclone: world.rclone)
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("FUSE-T (kext-less)"))
-        #expect(texts.contains("macFUSE (kext)"))
-        #expect(texts.contains("Not installed"))
+        #expect(texts.contains(UIStrings.fuseTName))
+        #expect(texts.contains(UIStrings.macFUSEName))
+        #expect(texts.contains(UIStrings.notInstalled.displayString))
 
         // installFuseT against a stubbed session with no canned reply
         // fails (transport or missing installer binary), moving the row
@@ -646,7 +646,7 @@ struct SettingsViewTests {
 
         let view = BinariesSettingsTab(
             store: world.store, dependencies: world.dependencies, rclone: world.rclone)
-        let install = probeButtons(in: view.body).first { $0.labelText == "Install with Homebrew" }
+        let install = probeButtons(in: view.body).first { $0.labelText == UIStrings.installWithHomebrew.displayString }
         #expect(install != nil)
         install?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("install rclone") } }
@@ -673,7 +673,7 @@ struct SettingsViewTests {
 
         let view = BinariesSettingsTab(
             store: world.store, dependencies: world.dependencies, rclone: world.rclone)
-        let update = probeButtons(in: view.body).first { $0.labelText == "Check for rclone updates" }
+        let update = probeButtons(in: view.body).first { $0.labelText == UIStrings.checkForRcloneUpdates.displayString }
         #expect(update != nil)
         update?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("selfupdate") } }
@@ -706,7 +706,7 @@ struct SettingsViewTests {
         try? "x".data(using: .utf8)!.write(to: sibling)
         let view = CacheSettingsTab(
             store: world.store, mounts: world.mounts, legacyCacheRoot: fx.root)
-        probeButtons(in: view.body).first { $0.labelText == "Clear all VFS caches" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.clearAllVfsCaches.displayString }?.tap()
         await waitFor { !FileManager.default.fileExists(atPath: sibling.path) }
         // The locked files survived the cleanup attempt.
         #expect(FileManager.default.fileExists(atPath: locked.path))
@@ -727,14 +727,14 @@ struct SettingsViewTests {
         defer { fx.cleanup() }
         let world = makeWorld(fx)
         let empty = CacheSettingsTab(store: world.store, mounts: world.mounts, legacyCacheRoot: fx.root)
-        #expect(allTexts(in: empty.body).contains("No drives yet."))
-        #expect(allTexts(in: empty.body).contains("Per-drive VFS cache usage"))
+        #expect(allTexts(in: empty.body).contains(UIStrings.cacheNoDrivesYet.displayString))
+        #expect(allTexts(in: empty.body).contains(UIStrings.perDriveCacheUsage.displayString))
 
         world.store.upsert(makeDrive(fx))
         let populated = CacheSettingsTab(store: world.store, mounts: world.mounts, legacyCacheRoot: fx.root)
         let texts = allTexts(in: populated.body)
         #expect(texts.contains("Cache Drive"))
-        #expect(texts.contains("not mounted"))
+        #expect(texts.contains(UIStrings.notMounted.displayString))
         #expect(texts.contains { $0.contains("Caps per drive are set in each drive's options") })
 
     }
@@ -760,7 +760,7 @@ struct SettingsViewTests {
         #expect(FileManager.default.fileExists(atPath: legacy.appendingPathComponent("vfs").path))
 
         let view = CacheSettingsTab(store: world.store, mounts: world.mounts, legacyCacheRoot: fx.root)
-        probeButtons(in: view.body).first { $0.labelText == "Clear all VFS caches" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.clearAllVfsCaches.displayString }?.tap()
         await waitFor { !FileManager.default.fileExists(atPath: driveCache.path) }
         #expect(!FileManager.default.fileExists(atPath: driveCache.path))
         #expect(!FileManager.default.fileExists(atPath: legacy.appendingPathComponent("vfs").path))
@@ -782,7 +782,7 @@ struct SettingsViewTests {
         try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: driveCache.path)
 
         let view = CacheSettingsTab(store: world.store, mounts: world.mounts, legacyCacheRoot: fx.root)
-        probeButtons(in: view.body).first { $0.labelText == "Clear all VFS caches" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.clearAllVfsCaches.displayString }?.tap()
         await waitFor {
             (try? FileManager.default.attributesOfItem(atPath: driveCache.path)) != nil
                 && (try? FileManager.default.contentsOfDirectory(atPath: driveCache.path))?.isEmpty == false
@@ -883,16 +883,16 @@ struct SettingsViewTests {
         _ = fx
         let view = AboutSettingsTab()
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("OpenMount"))
+        #expect(texts.contains(Brand.appName))
         #expect(texts.contains("MIT"))
-        #expect(texts.contains("rclone (MIT)"))
-        #expect(texts.contains("About"))
-        #expect(texts.contains("How mounting works"))
-        #expect(texts.contains("Credits"))
+        #expect(texts.contains(UIStrings.rcloneMIT.displayString))
+        #expect(texts.contains(UIStrings.about.displayString))
+        #expect(texts.contains(UIStrings.howMountingWorks.displayString))
+        #expect(texts.contains(UIStrings.credits.displayString))
         #expect(texts.contains { $0.contains("kext-less, unprivileged, and zero-dependency") })
         #expect(texts.contains { $0.contains("FUSE-T is free for personal use") })
-        #expect(texts.contains("rclone.org"))
-        #expect(texts.contains("github.com/macos-fuse-t/fuse-t"))
+        #expect(texts.contains(UIStrings.rcloneWebsite.displayString))
+        #expect(texts.contains(UIStrings.fuseTGitHub.displayString))
     }
 
     // MARK: - Field binding helper
