@@ -1,6 +1,6 @@
 # OpenMount Roadmap
 
-## Shipped (v0.5.0, December 2026)
+## Shipped (v0.6.0, December 2026)
 
 - ✅ NFS engine: kext-less, branded `OpenMount:` server name
 - ✅ FUSE engine: opt-in for macFUSE/FUSE-T users
@@ -15,10 +15,17 @@
   a 180 s wait ceiling, so writeback-queue recovery reads as progress
   instead of timing out (issue #10)
 - ✅ Row density pass: metadata merged, spacing tightened (issue #10)
+- ✅ Finder "Refresh with OpenMount" context menu - the FinderSync
+  extension (universal, embedded, sandboxed) plus the app-side observer
+- ✅ Upload queue view: pending count plus per-file retries and
+  failures from the rclone log, on the drive row (issue #10)
+- ✅ RC hardening: no --rc-serve/--rc-web-gui/--rc-no-auth on argv,
+  4xx error bodies surfaced redaction-filtered
+- ✅ Crypt passwords written via authenticated loopback RC only
 - ✅ Security hardening: extra-argument denylist, corrupt-config
   protection; credential and config writes moved to the authenticated
   loopback RC API (the argv-free path completed after the v0.5.0 tag
-  and ships from the next release)
+  and first ships in v0.6.0)
 - ✅ App icon (contributed by @lapendom in issue #10) + the
   Brand.swift single-file rebranding surface
 - ✅ Governance: code of conduct, security policy, contributor-attribution
@@ -39,9 +46,10 @@
 From real-world heavy usage (issue #10, by the contributor whose
 folder-refresh action shipped in #15):
 
-- 🔜 Writeback queue view - the drive row already shows pending
-  upload counts; a tools view lists queued files, retry state, and
-  failure reasons, with the drain-before-eject check
+- ✅ Writeback queue view - "Show Upload Queue..." on the drive row:
+  the pending count plus per-file retries and failures parsed from
+  the drive's rclone log (redaction-filtered), visible while mounted
+  and during the drain-before-eject wait
 - 🔜 (optional) Batch upload comparison - spot missing files and
   size mismatches between a local and a remote folder. The interim
   path works today: `rclone check <local> <mounted> --combined -`
