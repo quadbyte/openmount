@@ -44,15 +44,15 @@ struct DriveStatusText: View {
             switch runtime.phase {
             case .mounted:
                 HStack(spacing: 4) {
-                    Text("Mounted")
+                    Text(UIStrings.mounted)
                     if let backend = runtime.backend {
-                        Text("· \(backend == .fuse ? "FUSE" : "NFS")")
+                        Text(UIStrings.engineTag(backend))
                     }
                     if runtime.isExternal {
-                        Text("· external")
+                        Text(UIStrings.external)
                     }
                     if let pending = runtime.uploadsPending, pending > 0 {
-                        Text("· uploading \(pending)")
+                        Text(UIStrings.uploadingTag(pending))
                     }
                 }
                 .font(.caption)
@@ -60,25 +60,25 @@ struct DriveStatusText: View {
             case .mounting:
                 if let since = runtime.mountingSince {
                     let elapsed = Int(Date().timeIntervalSince(since))
-                    Label("Mounting (\(elapsed)s) ...", systemImage: "arrow.triangle.2.circlepath")
+                    Label(UIStrings.mountingElapsed(elapsed), systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundColor(.orange)
                 } else {
-                    Label("Mounting ...", systemImage: "arrow.triangle.2.circlepath")
+                    Label(UIStrings.mounting, systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundColor(.orange)
                 }
             case .unmounting:
                 if let pending = runtime.uploadsPending {
-                    Label("Waiting for \(pending) \(pending == 1 ? "upload" : "uploads") ...", systemImage: "arrow.triangle.2.circlepath")
+                    Label(UIStrings.waitingForUploads(pending), systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundColor(.orange)
                 } else {
-                    Label("Unmounting ...", systemImage: "arrow.triangle.2.circlepath")
+                    Label(UIStrings.unmounting, systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundColor(.orange)
                 }
             case .unmounted:
-                Text("Unmounted")
+                Text(UIStrings.unmounted)
                     .font(.caption).foregroundColor(.secondary)
             case .failed(let message):
-                Text("Error: \(message)")
+                Text(UIStrings.errorMessage(message))
                     .font(.caption).foregroundColor(.red)
                     .lineLimit(2)
                     .truncationMode(.tail)
@@ -109,7 +109,7 @@ struct LogSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("rclone log - \(drive.name)")
+            Text(UIStrings.rcloneLogTitle(drive.name))
                 .font(.headline)
                 .padding()
             Divider()
@@ -121,17 +121,17 @@ struct LogSheet: View {
             }
             Divider()
             HStack {
-                Button("Copy") {
+                Button(UIStrings.copy) {
                     let pasteboard = NSPasteboard.general
                     pasteboard.clearContents()
                     pasteboard.setString(runtime.logTail.joined(separator: "\n"), forType: .string)
                 }
                 Spacer()
-                Button("Retry Mount") {
+                Button(UIStrings.retryMount) {
                     Task { await mounts.mount(drive) }
                     dismiss()
                 }
-                Button("Close") { dismiss() }
+                Button(UIStrings.close) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(12)

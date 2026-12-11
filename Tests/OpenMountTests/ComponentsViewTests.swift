@@ -91,22 +91,22 @@ struct ComponentsViewTests {
             allTexts(in: DriveStatusText(runtime: runtime).body)
         }
 
-        #expect(texts(of: DriveRuntime()) == ["Unmounted"])
+        #expect(texts(of: DriveRuntime()) == [UIStrings.unmounted.displayString])
 
         let fuseExternal = DriveRuntime(phase: .mounted, backend: .fuse, isExternal: true)
-        #expect(texts(of: fuseExternal).contains("Mounted"))
+        #expect(texts(of: fuseExternal).contains(UIStrings.mounted.displayString))
         #expect(texts(of: fuseExternal).contains("· FUSE"))
-        #expect(texts(of: fuseExternal).contains("· external"))
+        #expect(texts(of: fuseExternal).contains(UIStrings.external.displayString))
 
         let nfs = DriveRuntime(phase: .mounted, backend: .nfs, isExternal: false)
         #expect(texts(of: nfs).contains("· NFS"))
-        #expect(!texts(of: nfs).contains("· external"))
+        #expect(!texts(of: nfs).contains(UIStrings.external.displayString))
 
         let noBackend = DriveRuntime(phase: .mounted, backend: nil, isExternal: false)
-        #expect(texts(of: noBackend) == ["Mounted"])
+        #expect(texts(of: noBackend) == [UIStrings.mounted.displayString])
 
-        #expect(texts(of: DriveRuntime(phase: .mounting)).contains("Mounting ..."))
-        #expect(texts(of: DriveRuntime(phase: .unmounting)).contains("Unmounting ..."))
+        #expect(texts(of: DriveRuntime(phase: .mounting)).contains(UIStrings.mounting.displayString))
+        #expect(texts(of: DriveRuntime(phase: .unmounting)).contains(UIStrings.unmounting.displayString))
         #expect(texts(of: DriveRuntime(phase: .failed("auth boom"))).contains("Error: auth boom"))
 
         #expect(
@@ -143,7 +143,7 @@ struct ComponentsViewTests {
         #expect(allTexts(in: DriveStatusText(runtime: active).body).contains { $0.contains("Mounting") })
         let cold = DriveRuntime(phase: .mounting)
         #expect(cold.mountingSince == nil)
-        #expect(allTexts(in: DriveStatusText(runtime: cold).body).contains("Mounting ..."))
+        #expect(allTexts(in: DriveStatusText(runtime: cold).body).contains(UIStrings.mounting.displayString))
     }
 
     @Test func driveStatusTextShowsPendingUploadsWhileUnmountWaits() {
@@ -170,7 +170,7 @@ struct ComponentsViewTests {
         #expect(texts.contains("ERROR : one\nERROR : two"))
 
         let buttons = ViewProbe.buttons(in: body)
-        let copy = buttons.first { $0.labelText == "Copy" }
+        let copy = buttons.first { $0.labelText == UIStrings.copy.displayString }
         // Save and restore the user's clipboard around the copy test.
         let savedClipboard = NSPasteboard.general.string(forType: .string)
         copy?.tap()
@@ -182,12 +182,12 @@ struct ComponentsViewTests {
 
         // Retry with a binary-less rclone: the mount fails fast into the
         // runtime state instead of spawning anything.
-        let retry = buttons.first { $0.labelText == "Retry Mount" }
+        let retry = buttons.first { $0.labelText == UIStrings.retryMount.displayString }
         retry?.tap()
         await waitFor { mounts.phase(for: drive.id).isFailure }
         #expect(mounts.phase(for: drive.id).isFailure)
 
-        let close = buttons.first { $0.labelText == "Close" }
+        let close = buttons.first { $0.labelText == UIStrings.close.displayString }
         #expect(close != nil)
         close?.tap()
     }

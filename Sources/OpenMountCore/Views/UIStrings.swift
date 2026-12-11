@@ -150,6 +150,18 @@ enum UIStrings {
     static let working = LocalizedStringKey("Working ...")
     static let macFUSE = LocalizedStringKey("macFUSE")
     static let ready = LocalizedStringKey("Ready")
+    static let welcomeTitle = LocalizedStringKey("Welcome to \(Brand.appName)")
+    static let rcloneIntroduction = LocalizedStringKey("rclone is the battle-tested open-source engine behind every mount. \(Brand.appName) installs it into its own Application Support folder (no system changes).")
+    static let downloadWithoutHomebrew = LocalizedStringKey("Download (no Homebrew needed)")
+    static let skipForNow = LocalizedStringKey("Skip for now")
+    static let done = LocalizedStringKey("Done")
+    static let fuseOptionalNote = LocalizedStringKey("Optional: \(Brand.appName)'s default NFS engine needs no FUSE, no kernel extensions, and no Recovery-Mode changes. FUSE-T only matters if you prefer drives that appear as local disks instead of network volumes.")
+    static let installFuseT = LocalizedStringKey("Install FUSE-T")
+    static let fuseDetected = LocalizedStringKey("Detected. \(Brand.appName) will use it only when a drive is set to the FUSE engine.")
+    static let macFUSENotInstalled = LocalizedStringKey("Not installed. Installing macFUSE requires lowering system security (Recovery Mode) on Apple Silicon; \(Brand.appName) never does that for you. Use the NFS engine or FUSE-T instead.")
+    static func rcloneInstalled(_ version: String, at path: String) -> LocalizedStringKey {
+        "Installed - rclone \(version.isEmpty ? "" : "v\(version)") at \(path)"
+    }
 
     // MARK: - Status components (Components.swift)
 
@@ -158,4 +170,25 @@ enum UIStrings {
     static let unmounting = LocalizedStringKey("Unmounting ...")
     static let unmounted = LocalizedStringKey("Unmounted")
     static let external = LocalizedStringKey("· external")
+    static let copy = LocalizedStringKey("Copy")
+    static let retryMount = LocalizedStringKey("Retry Mount")
+    static let close = LocalizedStringKey("Close")
+    static func engineTag(_ backend: ResolvedBackend) -> LocalizedStringKey {
+        "· \(backend == .fuse ? "FUSE" : "NFS")"
+    }
+    static func uploadingTag(_ pending: Int) -> LocalizedStringKey {
+        "· uploading \(pending)"
+    }
+    static func mountingElapsed(_ seconds: Int) -> LocalizedStringKey {
+        "Mounting (\(seconds)s) ..."
+    }
+    static func waitingForUploads(_ pending: Int) -> LocalizedStringKey {
+        "Waiting for \(pending) \(pending == 1 ? "upload" : "uploads") ..."
+    }
+    static func errorMessage(_ message: String) -> LocalizedStringKey {
+        "Error: \(message)"
+    }
+    static func rcloneLogTitle(_ drive: String) -> LocalizedStringKey {
+        "rclone log - \(drive)"
+    }
 }
