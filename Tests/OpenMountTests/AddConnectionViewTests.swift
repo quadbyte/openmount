@@ -1588,13 +1588,23 @@ struct AddConnectionViewTests {
         world.store.upsert(CloudDrive(name: "Existing", remoteName: "other", provider: .googleDrive, mountPath: "/Volumes/Google Drive"))
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, oauthToken: tokenBlob, mountNow: false))
         probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
-        // Wait on the request log: the save runs on a MainActor task that
-        // can lag seconds behind the tap under parallel-suite load.
-        await waitFor(15) { fx.configRequests().contains { $0.name == "google-drive" } }
-        #expect(fx.configRequests().contains { $0.name == "google-drive" && $0.type == "drive" })
-        // The defensive re-check throws before the upsert.
+        // The conflict re-check runs BEFORE any remote is created, in
+        // the save task's first synchronous main-actor turn: the throw
+        // needs no await to happen, so a short settle (each poll
+        // iteration frees the actor and drains the queued turn) is
+        // enough to observe the refusal deterministically. The old
+        // form raced: it polled the remote-creation log entry (logged
+        // BEFORE the throw) and then asserted a store state that is
+        // true both before and after the throw, so under load the test
+        // could finish before the throw line ever executed - the v0.6.0
+        // rc1 release run hit exactly that (1 uncovered line).
+        await waitFor(2) { world.store.drives.count > 1 }
+        // The defensive re-check threw before the upsert...
         #expect(world.store.drives.count == 1)
         #expect(world.store.drives.first?.name == "Existing")
+        // ...and before any remote section was created: a refused save
+        // leaves nothing behind.
+        #expect(fx.configRequests().isEmpty)
     }
 
     @Test func saveDeletesAStaleRemoteAndReusesAnExistingOne() async {
