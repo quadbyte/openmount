@@ -106,6 +106,19 @@ this project never enrolls in the Apple Developer Program (see
 ROADMAP.md).
    
 
+## Finder integration
+
+**Refresh with OpenMount** appears in Finder's right-click menu when you
+browse a folder inside a mounted drive. It triggers rclone's
+`vfs/refresh` for that folder, so freshly uploaded files from another
+machine appear immediately without clearing the whole VFS cache.
+
+The menu item comes from a FinderSync extension embedded in the app.
+macOS requires a one-time approval: after the first mount, open
+System Settings, Login Items & Extensions, Finder Extensions, and
+enable OpenMount. Until approved, the menu item stays hidden and
+everything else works.
+
 ## Encryption
 
 OpenMount supports rclone's client-side encryption (crypt): your

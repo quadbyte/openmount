@@ -57,12 +57,12 @@ ifneq ($(wildcard Packaging/AppIcon.iconset),)
 	@iconutil --convert icns Packaging/AppIcon.iconset --output "$(BUNDLE)/Contents/Resources/AppIcon.icns"
 endif
 	cp Packaging/entitlements.plist "$(BUNDLE)/Contents/Resources/Entitlements.plist"
-	@# Embed the FinderSync extension (the Finder right-click menu)
-	./scripts/build-findersync.sh >/dev/null 2>&1 || echo 'FinderSync extension not built; continuing without it'
-	if [ -d build/findersync/OpenMountFinderSync.appex ]; then \
-		mkdir -p "$(BUNDLE)/Contents/PlugIns"; \
-		cp -R build/findersync/OpenMountFinderSync.appex "$(BUNDLE)/Contents/PlugIns/"; \
-	fi
+	@# Embed the FinderSync extension (the Finder right-click menu).
+	@# Hard-fail: the extension is a claimed feature; a silent skip
+	@# would ship a bundle without the Finder menu item.
+	./scripts/build-findersync.sh
+	mkdir -p "$(BUNDLE)/Contents/PlugIns"
+	cp -R build/findersync/OpenMountFinderSync.appex "$(BUNDLE)/Contents/PlugIns/"
 	codesign --force --sign - --entitlements Packaging/entitlements.plist "$(BUNDLE)"
 	@echo "Built $(BUNDLE)"
 
