@@ -28,7 +28,7 @@ into the bundle at build time by `scripts/brand.py`:
 
 | Constant | Surfaces where |
 |---|---|
-| `appName` | Menu bar, window titles, About, all user-facing text, bundle name + executable name (stamped), App Support paths in UI copy |
+| `appName` | Menu bar, window titles, About, any user-facing text that names the product, bundle name + executable name (stamped), App Support paths in UI copy |
 | `bundleIdentifier` | Info.plist CFBundleIdentifier (stamped) |
 | `tagline`, `copyright`, `license`, `repositoryURL` | Settings > About |
 | `nfsServerName` | The mount spec host (Finder's Get Info / eject dialogs) and the `/etc/hosts` alias mounts go through |
@@ -89,9 +89,26 @@ already carries `CFBundleIconFile`. Replace the SF Symbol name in
 `MenuBarController.swift` if you want
    a custom menu-bar glyph.
 
-**Strings**: all user-visible text interpolates `Brand.appName` (or
-the other constants) - grep `Brand.` in `Sources/` to find every site.
-Adding copy is normal SwiftUI work; nothing is code-generated.
+**Strings**: the text the views show (titles, labels, buttons,
+placeholders, tooltips, alerts, status lines, menu and window titles)
+lives in one file, `Sources/OpenMountCore/Views/UIStrings.swift`.
+Change wording there; never type copy into a view file, because
+`scripts/check-ui-strings.py` fails the build on it. An entry is a
+`LocalizedStringKey` when SwiftUI renders it and a `String` when AppKit,
+a scene title or one of the view helpers does; the catalog's header
+states the rule. Text that names the product interpolates
+`Brand.appName` (or the other constants) - grep `Brand.` in `Sources/`
+to find every site.
+
+Not in the catalog, edited where it lives: copy the model layer owns
+(provider descriptions and field labels in `ProviderCatalog.swift`,
+engine names and explanations in `MountBackend.swift`, the cache-mode
+and file-name-encryption names in `MountConfig.swift`); error and
+progress text in the services and `Utilities.swift` (for example the
+`errorDescription` strings and the install steps in
+`DependencyManager.swift`); and the login-item status line in
+`LoginItemManager.swift`. A fork that only changes the product name
+needs none of it.
 
 ## Adding or removing providers
 
@@ -199,6 +216,9 @@ Beyond Brand.swift and the tests, budget an hour for:
 - [ ] Your app icon and accent color (replace the iconset PNGs, see
       above; the shipped one is a community contribution).
 - [ ] The FSKit extension constants, if you ship that engine.
+- [ ] Wording, if you want different words and not only a different
+      name: `Sources/OpenMountCore/Views/UIStrings.swift` (see
+      "Strings" above).
 
 ## MIT license obligations
 

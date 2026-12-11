@@ -3,7 +3,10 @@
 
 Enforced in CI (called from scripts/test.sh). The UIStrings catalog
 (Sources/OpenMountCore/Views/UIStrings.swift) is the one file a fork
-edits to change every user-facing string. These rules keep that true.
+edits to change the user-facing string of the view layer. These rules
+keep that true. Text produced outside the view layer (service error
+and progress text, model-owned display names) is not in the catalog
+and not checked here; FORKING.md, "Strings", lists where it lives.
 
 1. NO INLINE VIEW COPY. Every user-facing literal in a view-layer file
    comes from the catalog. Two detectors:
