@@ -32,8 +32,13 @@ and not checked here; FORKING.md, "Strings", lists where it lives.
    (This gate exists because a 61-constant catalog shipped with zero.)
 
 4. FORK-NEUTRAL TESTS. An assertion or probe lookup that re-types a
-   static catalog value as a literal breaks when a fork rebrands, so it
-   compares against the catalog constant (TEST-LITERAL).
+   catalog value as a literal breaks when a fork rebrands, so it
+   compares against the catalog constant (TEST-LITERAL). A value that
+   interpolates a Brand constant is matched as it reads today, in full
+   or as a fragment that carries the brand's name. Not matched: the
+   brand's name on its own (an identity lock compares it with the
+   brand), and a value that interpolates anything other than Brand
+   constants, which has no fixed text.
 
 Exceptions: a genuine non-copy literal that a rule flags takes a
 trailing `// ui-strings:allow - <reason>` (the reason is required).
@@ -58,6 +63,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "Sources/OpenMountCore/Views/UIStrings.swift"
+BRAND = ROOT / "Sources/OpenMountCore/Services/Brand.swift"
 TESTS = ROOT / "Tests/OpenMountTests"
 MARKER = re.compile(r"//\s*ui-strings:allow\s+-\s*\S")
 
@@ -484,10 +490,64 @@ def dead_entries(types):
     return dead
 
 
+def static_index(values):
+    """{literal text: [entry names]} for the static catalog values."""
+    index = {}
+    for name, content in values:
+        if "\\(" not in content and is_copy(content):
+            index.setdefault(content, []).append(name)
+    return index
+
+
+def brand_values():
+    """{member: literal} for the String constants of enum Brand: the
+    values a rebrand changes."""
+    if not BRAND.exists():
+        return {}
+    text = strip_comments(BRAND.read_text())
+    found = {}
+    for d in DECLARATION.finditer(text):
+        m = re.match(r'\s*(?::\s*String\s*)?=\s*"', text[d.end():])
+        if m:
+            lit = literal_at(text, d.end() + m.end() - 1)
+            if lit and "\\(" not in lit[0]:
+                found[d.group(2)] = lit[0]
+    return found
+
+
+def branded_text(values, brand):
+    """[(entry name, text as it reads today)] for the catalog constants
+    whose every interpolation is a Brand constant."""
+    found = []
+    for name, content in values:
+        if "\\(" not in content:
+            continue
+        text = re.sub(r"\\\(\s*Brand\.(\w+)\s*\)",
+                      lambda m: brand.get(m.group(1), "\x00"), content)
+        if "\x00" not in text and "\\(" not in text:
+            found.append((name, text))
+    return found
+
+
+def retyped_entries(content, index, branded, brand):
+    """Catalog entries a test literal re-types: a static value under its
+    own text; a brand-interpolated value as it reads today, in full or as
+    a fragment that carries the brand's name. The brand's name on its own
+    is not catalog copy: an identity lock compares it with the brand."""
+    names = list(index.get(content, []))
+    if content not in brand.values():
+        named = any(value in content for value in brand.values())
+        names += [n for n, text in branded
+                  if content == text or (named and content in text)]
+    return names
+
+
 def fork_hostile_test_literals(values):
-    """Assertions and probe lookups that re-type a static catalog value
-    as a literal: (relative path, line, content)."""
-    static_values = {content for _, content in values if "\\(" not in content and is_copy(content)}
+    """Assertions and probe lookups that re-type a catalog value as a
+    literal: (relative path, line, content, entry names)."""
+    brand = brand_values()
+    branded = branded_text(values, brand)
+    index = static_index(values)
     accessors = "|".join(re.escape(a) for a in PROBE_ACCESSORS)
     found = []
     for path in sorted(TESTS.rglob("*.swift")):
@@ -509,14 +569,15 @@ def fork_hostile_test_literals(values):
             content = lit[0]
             line = line_of(text, i)
             i = lit[1] + 1
-            if content not in static_values:
+            names = retyped_entries(content, index, branded, brand)
+            if not names:
                 continue
             asserted = any(a <= i and i <= b for a, b in regions)
             if not asserted and not re.search(accessors, raw_lines[line - 1]):
                 continue
             if MARKER.search(raw_lines[line - 1]):
                 continue
-            found.append((str(path.relative_to(ROOT)), line, content))
+            found.append((str(path.relative_to(ROOT)), line, content, names))
     return found
 
 
@@ -548,10 +609,7 @@ def main():
     if section is not None:
         unparsed = [n for n in unparsed if section in owners.get(n, "")]
 
-    index = {}
-    for name, content in values:
-        if "\\(" not in content and is_copy(content):
-            index.setdefault(content, []).append(name)
+    index = static_index(values)
 
     if not quiet:
         for rel, line, tag, detail, content in sorted(inline):
@@ -564,10 +622,9 @@ def main():
                 str(CATALOG.relative_to(ROOT)), name))
         for rel, _, name in dead:
             print("DEAD-ENTRY    %s  UIStrings.%s has no consumer in Sources/" % (rel, name))
-        for rel, line, content in sorted(hostile):
-            names = "|".join("UIStrings." + n for n in index.get(content, []))
-            print("TEST-LITERAL  %s:%d  re-types catalog value \"%s\"%s" % (
-                rel, line, content, "  = " + names if names else ""))
+        for rel, line, content, names in sorted(hostile):
+            print("TEST-LITERAL  %s:%d  re-types catalog value \"%s\"  = %s" % (
+                rel, line, content, "|".join("UIStrings." + n for n in names)))
 
     counts = (
         sum(1 for v in inline if v[2] == "INLINE-COPY"),
@@ -588,6 +645,8 @@ SELF_TEST_FIXTURES = {
     static let cancel = LocalizedStringKey("Cancel")
     static let quitTitle = "Quit Example"
     static let world = LocalizedStringKey("world")
+    static let welcome = LocalizedStringKey("Welcome to \(Brand.appName)")
+    static let savedNote = LocalizedStringKey("Only \(Brand.appName) can open saved drives.")
     static func greeting(_ name: String) -> LocalizedStringKey { "Hello \(name) and \(world)" }
     static func panelPrompt(_ n: Int) -> String { "Choose \(n) items" }
     static let unusedKey = LocalizedStringKey("Never shown")
@@ -611,6 +670,8 @@ SELF_TEST_FIXTURES = {
         Text(UIStrings.panelPrompt(2))
         Button(UIStrings.greeting(name)) {}
         Button(UIStrings.cancel) { let local = "single" }
+        Text(UIStrings.welcome)
+        Text(UIStrings.savedNote)
         Text(UIStrings.withTuple((1, 2)))
         Text(UIStrings.itemCount(2))
         Text(UIStrings.derived)
@@ -647,7 +708,14 @@ SELF_TEST_FIXTURES = {
         #expect(ViewProbe.texts(in: view).contains("Never shown"))
         #expect(texts.contains("Quit Example"))
         #expect(texts.contains("Hello \(name)"))
+        #expect(texts.contains("Welcome to Example"))
+        #expect(texts.contains { $0.contains("Example can open saved") })
+        #expect(Brand.appName == "Example")
     }
+}
+''',
+    "Sources/OpenMountCore/Services/Brand.swift": r'''enum Brand {
+    static let appName = "Example"
 }
 ''',
 }
@@ -657,15 +725,19 @@ SELF_TEST_FIXTURES = {
 # "items" and "pending" are dead, and only words inside itemCount's literal
 # could hide them: a nested pluralization literal, and text after an
 # interpolation whose nested literal holds an unbalanced parenthesis.
+# The test literals are the five static re-types, "Welcome to Example"
+# (a key that interpolates Brand.appName, as it reads today), the fragment
+# "Example can open saved" of another such key, and not the last line: the
+# brand's own value is compared with the brand, not with catalog copy.
 SELF_TEST_CASES = [
-    ([], "FAIL (3 inline, 5 suspect, 3 type, 4 dead, 2 unparsed, 5 test literals)"),
+    ([], "FAIL (3 inline, 5 suspect, 3 type, 4 dead, 2 unparsed, 7 test literals)"),
     (["--section", "Shared"],
-     "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 5 test literals)"),
+     "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 7 test literals)"),
     (["--section", "Other"],
-     "FAIL (3 inline, 5 suspect, 3 type, 3 dead, 1 unparsed, 5 test literals)"),
+     "FAIL (3 inline, 5 suspect, 3 type, 3 dead, 1 unparsed, 7 test literals)"),
     (["--section", "Missing"],
-     "FAIL (3 inline, 5 suspect, 3 type, 0 dead, 0 unparsed, 5 test literals)"),
-    (["Tests"], "FAIL (0 inline, 0 suspect, 0 type, 4 dead, 2 unparsed, 5 test literals)"),
+     "FAIL (3 inline, 5 suspect, 3 type, 0 dead, 0 unparsed, 7 test literals)"),
+    (["Tests"], "FAIL (0 inline, 0 suspect, 0 type, 4 dead, 2 unparsed, 7 test literals)"),
     (["Probe.swift", "--section", "Shared"],
      "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 0 test literals)"),
 ]
@@ -679,7 +751,7 @@ def self_test():
     import tempfile
     from contextlib import redirect_stdout
 
-    saved = (ROOT, CATALOG, TESTS, sys.argv)
+    saved = (ROOT, CATALOG, BRAND, TESTS, sys.argv)
     root = Path(tempfile.mkdtemp(prefix="check-ui-strings-"))
     failures = []
     try:
@@ -689,6 +761,7 @@ def self_test():
             path.write_text(content)
         globals()["ROOT"] = root
         globals()["CATALOG"] = root / "Sources/OpenMountCore/Views/UIStrings.swift"
+        globals()["BRAND"] = root / "Sources/OpenMountCore/Services/Brand.swift"
         globals()["TESTS"] = root / "Tests/OpenMountTests"
         for argv, want in SELF_TEST_CASES:
             sys.argv = ["check-ui-strings.py"] + argv + ["--quiet"]
@@ -699,7 +772,7 @@ def self_test():
             if not got.endswith(want):
                 failures.append("argv %s\n    want: %s\n    got:  %s" % (argv, want, got))
     finally:
-        globals()["ROOT"], globals()["CATALOG"], globals()["TESTS"] = saved[:3]
+        globals()["ROOT"], globals()["CATALOG"], globals()["BRAND"], globals()["TESTS"] = saved[:4]
         sys.argv = saved[3]
         shutil.rmtree(root, ignore_errors=True)
     if failures:

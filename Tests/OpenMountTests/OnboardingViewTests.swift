@@ -89,7 +89,7 @@ struct OnboardingViewTests {
 
         // Fresh state is .checking: bare ProgressViews, no install copy.
         let checkingTexts = allTexts(in: view.body)
-        #expect(checkingTexts.contains("Welcome to OpenMount"))
+        #expect(checkingTexts.contains(UIStrings.welcomeTitle.displayString))
         #expect(checkingTexts.contains(UIStrings.rcloneEngine.displayString))
         #expect(checkingTexts.contains(UIStrings.fuseT.displayString))
         #expect(checkingTexts.contains(UIStrings.macFUSE.displayString))
@@ -106,7 +106,7 @@ struct OnboardingViewTests {
         let missingTexts = allTexts(in: view.body)
         #expect(missingTexts.contains(UIStrings.notInstalled.displayString))
         #expect(missingTexts.contains { $0.contains("rclone is the battle-tested open-source engine") })
-        #expect(missingTexts.contains { $0.contains("OpenMount's default NFS engine needs no FUSE") })
+        #expect(missingTexts.contains { $0.contains("\(Brand.appName)'s default NFS engine needs no FUSE") })
 
         // Skip and Done call the default dismiss action (a safe no-op
         // outside a presentation context).
@@ -225,6 +225,6 @@ struct OnboardingViewTests {
         await present.refresh()
         #expect(present.macFuseState.isOK)
         let presentTexts = allTexts(in: makeView(present, fx).body)
-        #expect(presentTexts.contains { $0.contains("Detected. OpenMount will use it") })
+        #expect(presentTexts.contains { $0.contains("Detected. \(Brand.appName) will use it") })
     }
 }

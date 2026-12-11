@@ -326,10 +326,10 @@ struct SettingsViewTests {
         #expect(texts.contains(UIStrings.behavior.displayString))
         #expect(texts.contains(UIStrings.menuBar.displayString))
         #expect(texts.contains(UIStrings.remountOnWake.displayString))
-        #expect(texts.contains("Unmount all drives when OpenMount quits"))
+        #expect(texts.contains(UIStrings.unmountOnQuit.displayString))
         #expect(texts.contains(UIStrings.showCacheUsage.displayString))
         #expect(texts.contains("Active - OpenMount starts at login"))
-        #expect(texts.contains { $0.contains("By default mounts keep running when OpenMount quits") })
+        #expect(texts.contains { $0.contains("By default mounts keep running when \(Brand.appName) quits") })
 
         // The four toggles render (labels match the store-backed
         // settings; the binding wiring itself is compiler-checked
@@ -337,9 +337,9 @@ struct SettingsViewTests {
         let rows = toggleRows(in: view.body)
         #expect(rows.count == 4)
         #expect(rows.contains(UIStrings.remountOnWake.displayString))
-        #expect(rows.contains("Unmount all drives when OpenMount quits"))
+        #expect(rows.contains(UIStrings.unmountOnQuit.displayString))
         #expect(rows.contains(UIStrings.showCacheUsage.displayString))
-        #expect(rows.contains("Start OpenMount at login"))
+        #expect(rows.contains(UIStrings.startAtLogin.displayString))
         // The store carries the defaults those toggles display.
         #expect(world.store.settings.remountOnWake == true)
         #expect(world.store.settings.unmountAllOnQuit == false)
@@ -883,7 +883,7 @@ struct SettingsViewTests {
         _ = fx
         let view = AboutSettingsTab()
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("OpenMount"))
+        #expect(texts.contains(Brand.appName))
         #expect(texts.contains("MIT"))
         #expect(texts.contains(UIStrings.rcloneMIT.displayString))
         #expect(texts.contains(UIStrings.about.displayString))

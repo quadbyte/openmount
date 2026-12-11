@@ -1190,7 +1190,7 @@ struct AddConnectionViewTests {
         #expect(texts.contains(UIStrings.mountEngine))
         #expect(texts.contains { $0.contains("rclone mount over FUSE-T or macFUSE") })
         #expect(texts.contains(UIStrings.readOnlyMount.displayString))
-        #expect(texts.contains("Mount automatically when OpenMount starts"))
+        #expect(texts.contains(UIStrings.mountAtLogin.displayString))
         #expect(texts.contains(UIStrings.streamingPreset))
         #expect(texts.contains { $0.contains("large media streams smoothly") })
         #expect(texts.contains(UIStrings.advancedCacheSettings.displayString))
