@@ -116,6 +116,144 @@ enum UIStrings {
     static let signedIn = LocalizedStringKey("Signed in - account authorized")
     static let waitingForSignIn = LocalizedStringKey("Waiting for you to finish signing in ...")
     static let testingDescription = LocalizedStringKey("Testing signs in, lists the root folder, and (for OAuth) refreshes the token - it verifies everything end to end before the drive is saved.")
+    static let chooseAProvider = "Choose a provider"
+    static let connectYourAccount = "Connect your account"
+    static let driveOptions = "Drive options"
+    static let encryption = "Encryption"
+    static let reviewAndSave = "Review and save"
+    static let somethingWentWrong = LocalizedStringKey("Something went wrong")
+    static let ok = LocalizedStringKey("OK")
+    static let oauthTokenMissing = "Sign in first - the OAuth token is missing."
+    static let oneDriveLookupFailed = "Could not look up your OneDrive drive (the connection needs it). Check the network, then sign in again."
+    static let account = "Account"
+    static let connection = "Connection"
+    static let accountPickerFootnote = "Pick a saved sign-in to add another drive without authorizing again, or add a new one."
+    static let newAccountOption = "New account - sign in"
+    static let newConnectionOption = "New connection - enter credentials"
+    static let theSavedAccount = "the saved account"
+    static let accountLabel = "Account label"
+    static let accountLabelFootnote = "Shown next to the drive in the menu bar so multiple accounts stay distinguishable."
+    static let credentialLabelExample = "e.g. Work, Personal"
+    static let service = "Service"
+    static let awsS3 = "AWS S3"
+    static let s3Compatible = "S3-compatible (Wasabi, MinIO, ...)"
+    static let choose = LocalizedStringKey("Choose...")
+    static let choosePrompt = "Choose"
+    static let lookingUpOneDriveDrive = "Looking up your OneDrive drive ..."
+    static let savingSignIn = "Saving the sign-in ..."
+    static let identifyingAccount = "Identifying the account ..."
+    static let driveName = "Drive name"
+    static let googleDrivePlaceholder = LocalizedStringKey("Google Drive")
+    static let wholeDrivePlaceholder = LocalizedStringKey("Whole drive (root)")
+    static let remoteFolder = "Remote folder"
+    static let remoteFolderFootnote = "Optional: mount only this folder of the account instead of its whole root (e.g. Photos). Combine with account reuse to expose different folders as separate drives."
+    static let customMountPath = "Custom mount path"
+    static let customPathPlaceholder = LocalizedStringKey("/Users/you/mounts/drive")
+    static let customMountPathFootnote = "Leave off to mount under /Volumes (first mount asks for your Mac password once)."
+    static let mountEngine = "Mount engine"
+    static let readOnlyMount = LocalizedStringKey("Read-only mount")
+    static let mountAtLogin = LocalizedStringKey("Mount automatically when \(Brand.appName) starts")
+    static let streamingPreset = "Streaming preset (VFS cache)"
+    static let advancedCacheSettings = LocalizedStringKey("Advanced cache and transfer settings")
+    static let skipAppleXattrs = LocalizedStringKey("Skip com.apple.* extended attributes")
+    static let extraRcloneFlags = "Extra rclone flags"
+    static let extraFlagsFootnote = "Whitespace separated; appended verbatim to the mount command."
+    static let extraFlagsPlaceholder = LocalizedStringKey("--vfs-read-chunk-streams 4")
+    static let encryptThisDrive = LocalizedStringKey("Encrypt this drive (rclone crypt)")
+    static let encryptDirectoryNames = LocalizedStringKey("Encrypt directory names")
+    static let fileNameHandling = "File name handling"
+    static let fileNameHandlingFootnote = "How file names appear in the cloud."
+    static let passwordRow = "Password"
+    static let password = LocalizedStringKey("Password")
+    static let passwordFootnote = "Client-side encryption. Files are unreadable in the cloud without it."
+    static let generateStrongPassword = LocalizedStringKey("Generate Strong Password")
+    static let useFileNameSalt = LocalizedStringKey("Use a file-name salt (password2)")
+    static let salt = "Salt"
+    static let optionalSalt = LocalizedStringKey("Optional salt")
+    static let provider = "Provider"
+    static let folder = "Folder"
+    static let volume = "Volume"
+    static let engineRow = "Engine"
+    static let streaming = "Streaming"
+    static let access = "Access"
+    static let readOnlyValue = "Read-only"
+    static let start = "Start"
+    static let mountsAtLogin = "Mounts at login"
+    static let mountNow = LocalizedStringKey("Mount now")
+    static let testing = "Testing ..."
+    static let testAgain = "Test Again"
+    static let browse = LocalizedStringKey("Browse")
+    static let signInAgain = LocalizedStringKey("Sign in again")
+    static let cancelSignIn = LocalizedStringKey("Cancel sign-in")
+    static let signInFlowNote = LocalizedStringKey("Opens your browser for the official sign-in flow. \(Brand.appName) never sees your password; it only stores the resulting access token in your local rclone config (mode 600).")
+
+    static func connectionMissing(_ name: String) -> String {
+        "The connection \"\(name)\" is missing from rclone.conf. Sign in again to recreate it, then retry."
+    }
+
+    static func signInTargetChanged(signedIn: String, current: String) -> String {
+        "You signed in with \(signedIn), but the wizard now targets \(current). Start the \(current) sign-in again."
+    }
+
+    static func stepIndicator(step: Int, total: Int) -> LocalizedStringKey {
+        "Step \(step) of \(total)"
+    }
+
+    static func mountPathConflict(drive: String, path: String) -> String {
+        "\(drive) already mounts at \(path). Choose a different folder or drive name."
+    }
+
+    static func driveCountSuffix(_ count: Int) -> String {
+        " - \(count) drives"
+    }
+
+    static func savedSignInFootnote(_ title: String) -> String {
+        "Reuses the saved sign-in for \(title) - no new authorization needed."
+    }
+
+    static func requiredFields(_ list: String) -> LocalizedStringKey {
+        "Required: \(list)"
+    }
+
+    static func mountPathFootnote(_ path: String) -> String {
+        "Shown in Finder; mounts at \(path)"
+    }
+
+    static func maxCacheSize(_ gigabytes: Int) -> LocalizedStringKey {
+        "Max cache size: \(gigabytes) GB"
+    }
+
+    static func cacheMaxAge(_ hours: Int) -> LocalizedStringKey {
+        "Cache max age: \(hours) h"
+    }
+
+    static func readChunkSize(_ megabytes: Int) -> LocalizedStringKey {
+        "Read chunk size: \(megabytes) MB"
+    }
+
+    static func readAhead(_ megabytes: Int) -> LocalizedStringKey {
+        "Read ahead: \(megabytes) MB (full mode)"
+    }
+
+    static func cacheCapSuffix(_ gigabytes: Int) -> String {
+        " - cache cap \(gigabytes) GB"
+    }
+
+    static func cryptSummary(_ filenameEncryption: String) -> String {
+        "rclone crypt - \(filenameEncryption)"
+    }
+
+    static func signedInAs(_ account: String) -> LocalizedStringKey {
+        "Signed in as \(account)"
+    }
+
+    static func browserSignInInstructions(_ provider: String) -> LocalizedStringKey {
+        "Your browser has opened the \(provider) sign-in page. Complete it there, and this window will continue automatically."
+    }
+
+    static func signInWith(_ provider: String) -> LocalizedStringKey {
+        "Sign in with \(provider)"
+    }
 
     // MARK: - Settings (SettingsView)
 

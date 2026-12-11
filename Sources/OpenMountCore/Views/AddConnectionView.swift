@@ -22,11 +22,11 @@ struct WizardState {
 
         var title: String {
             switch self {
-            case .provider: return "Choose a provider"
-            case .account: return "Connect your account"
-            case .options: return "Drive options"
-            case .encryption: return "Encryption"
-            case .review: return "Review and save"
+            case .provider: return UIStrings.chooseAProvider
+            case .account: return UIStrings.connectYourAccount
+            case .options: return UIStrings.driveOptions
+            case .encryption: return UIStrings.encryption
+            case .review: return UIStrings.reviewAndSave
             }
         }
     }
@@ -101,7 +101,7 @@ struct WizardState {
         let user = credentials["user"]?.trimmingCharacters(in: .whitespaces) ?? ""
         let host = credentials["host"]?.trimmingCharacters(in: .whitespaces) ?? ""
         guard !user.isEmpty, !host.isEmpty else { return nil }
-        return "\(user)@\(host)"
+        return "\(user)@\(host)" // ui-strings:allow - identifier (user@host), not copy
     }
 
     /// Queues this run's created remote for deletion before the next
@@ -157,13 +157,13 @@ enum WizardError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noToken:
-            return "Sign in first - the OAuth token is missing."
+            return UIStrings.oauthTokenMissing
         case .oneDriveDiscovery:
-            return "Could not look up your OneDrive drive (the connection needs it). Check the network, then sign in again."
+            return UIStrings.oneDriveLookupFailed
         case .missingRemoteSection(let name):
-            return "The connection \"\(name)\" is missing from rclone.conf. Sign in again to recreate it, then retry."
+            return UIStrings.connectionMissing(name)
         case .providerChanged(let signedIn, let current):
-            return "You signed in with \(signedIn.displayName), but the wizard now targets \(current.displayName). Start the \(current.displayName) sign-in again."
+            return UIStrings.signInTargetChanged(signedIn: signedIn.displayName, current: current.displayName)
         case .validation(let message):
             return message
         }
@@ -288,11 +288,11 @@ struct AddConnectionView: View {
             footer
         }
         .frame(minWidth: 600, minHeight: 560)
-        .alert("Something went wrong", isPresented: Binding(
+        .alert(UIStrings.somethingWentWrong, isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
-            Button("OK", role: .cancel) {}
+            Button(UIStrings.ok, role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
@@ -311,11 +311,11 @@ struct AddConnectionView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.step.title).font(.title3.weight(.semibold))
-                Text("Step \(state.step.rawValue + 1) of \(WizardState.Step.allCases.count)")
+                Text(UIStrings.stepIndicator(step: state.step.rawValue + 1, total: WizardState.Step.allCases.count))
                     .font(.caption).foregroundColor(.secondary)
             }
             Spacer()
-            Button("Cancel") {
+            Button(UIStrings.cancel) {
                 cancelled = true
                 oauth.cancel()
                 Task {
@@ -331,7 +331,7 @@ struct AddConnectionView: View {
     private var footer: some View {
         HStack {
             if state.step != .provider {
-                Button("Back") {
+                Button(UIStrings.back) {
                     state.step = WizardState.Step(rawValue: state.step.rawValue - 1) ?? .provider
                 }
                 .disabled(working)
@@ -341,13 +341,13 @@ struct AddConnectionView: View {
                 ProgressView().controlSize(.small).padding(.trailing, 8)
             }
             if state.step == .review {
-                Button("Add Drive") {
+                Button(UIStrings.addDrive) {
                     Task { await save() }
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canContinue || working)
             } else {
-                Button("Continue") {
+                Button(UIStrings.continue_) {
                     if state.step == .account { state.step = .options }
                     else if state.step == .provider { state.step = .account }
                     else if state.step == .options { state.step = .encryption }
@@ -393,7 +393,7 @@ struct AddConnectionView: View {
         // Exclude the drive being edited so it doesn't collide with itself.
         guard let conflict = store.conflictingDrive(
             mountPath: path, excluding: state.editSeedDriveID ?? UUID()) else { return nil }
-        return "\(conflict.name) already mounts at \(path). Choose a different folder or drive name."
+        return UIStrings.mountPathConflict(drive: conflict.name, path: path)
     }
 
     /// The mount path this wizard run will actually use.
@@ -401,7 +401,7 @@ struct AddConnectionView: View {
         if state.useCustomMountPath, !state.customMountPath.trimmingCharacters(in: .whitespaces).isEmpty {
             return state.customMountPath.trimmingCharacters(in: .whitespaces)
         }
-        return "/Volumes/\(store.uniqueVolumeName(base: effectiveVolumeName))"
+        return "/Volumes/\(store.uniqueVolumeName(base: effectiveVolumeName))" // ui-strings:allow - path preview, not copy
     }
 
     private var effectiveVolumeName: String {
@@ -431,7 +431,7 @@ struct AddConnectionView: View {
                         }
                     }
                 }
-                Text("Every drive mounts as a real volume under /Volumes - no full-disk syncing, files stream on demand.")
+                Text(UIStrings.everyDriveText)
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .padding(.top, 6)
@@ -456,7 +456,7 @@ struct AddConnectionView: View {
                     }
                 } else if state.isReusingAccount {
                     if state.reuseMissingSection {
-                        Label("This account's connection is missing from rclone.conf (the config may have been reset or restored). Sign in again to recreate it - then pick the account.", systemImage: "exclamationmark.triangle")
+                        Label(UIStrings.accountMissing, systemImage: "exclamationmark.triangle")
                             .font(.caption)
                             .foregroundColor(.orange)
                             .fixedSize(horizontal: false, vertical: true)
@@ -491,8 +491,8 @@ struct AddConnectionView: View {
         let accounts = store.existingAccounts(for: state.provider)
         if !accounts.isEmpty {
             LabeledRow(
-                state.provider.authKind == .oauth ? "Account" : "Connection",
-                footnote: "Pick a saved sign-in to add another drive without authorizing again, or add a new one."
+                state.provider.authKind == .oauth ? UIStrings.account : UIStrings.connection,
+                footnote: UIStrings.accountPickerFootnote
             ) {
                 Picker("", selection: reuseSelection) {
                     PickerOption(title: newAccountTitle, value: "")
@@ -509,14 +509,14 @@ struct AddConnectionView: View {
 
     private var newAccountTitle: String {
         state.provider.authKind == .oauth
-            ? "New account - sign in"
-            : "New connection - enter credentials"
+            ? UIStrings.newAccountOption
+            : UIStrings.newConnectionOption
     }
 
     private func accountPickerTitle(_ account: ExistingAccount) -> String {
         var title = account.title
         if account.driveCount > 1 {
-            title += " - \(account.driveCount) drives"
+            title += UIStrings.driveCountSuffix(account.driveCount)
         }
         return title
     }
@@ -551,8 +551,8 @@ struct AddConnectionView: View {
     private var reuseConfirmationText: String {
         let title = store.existingAccounts(for: state.provider)
             .first { $0.remoteName == state.reusedRemoteName }?.title
-            ?? "the saved account"
-        return "Reuses the saved sign-in for \(title) - no new authorization needed."
+            ?? UIStrings.theSavedAccount
+        return UIStrings.savedSignInFootnote(title)
     }
 
     /// Editable account label, shown once an account context exists (a
@@ -562,8 +562,8 @@ struct AddConnectionView: View {
     private var accountLabelRow: some View {
         if hasAccountContext {
             LabeledRow(
-                "Account label",
-                footnote: "Shown next to the drive in the menu bar so multiple accounts stay distinguishable."
+                UIStrings.accountLabel,
+                footnote: UIStrings.accountLabelFootnote
             ) {
                 TextField(labelPlaceholder, text: accountLabelBinding)
                     .textFieldStyle(.roundedBorder)
@@ -579,7 +579,7 @@ struct AddConnectionView: View {
     }
 
     private var labelPlaceholder: String {
-        state.suggestedCredentialLabel ?? "e.g. Work, Personal"
+        state.suggestedCredentialLabel ?? UIStrings.credentialLabelExample
     }
 
     private var accountLabelBinding: Binding<String> {
@@ -592,7 +592,7 @@ struct AddConnectionView: View {
     private var credentialsForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             if state.provider == .s3 {
-                LabeledRow("Service") {
+                LabeledRow(UIStrings.service) {
                     Picker("", selection: Binding(
                         get: { state.s3IsAWS },
                         set: { newValue in
@@ -602,8 +602,8 @@ struct AddConnectionView: View {
                             }
                         }
                     )) {
-                        PickerOption(title: "AWS S3", value: true)
-                        PickerOption(title: "S3-compatible (Wasabi, MinIO, ...)", value: false)
+                        PickerOption(title: UIStrings.awsS3, value: true)
+                        PickerOption(title: UIStrings.s3Compatible, value: false)
                     }
                     .pickerStyle(.menu)
                     .frame(width: 280)
@@ -618,12 +618,12 @@ struct AddConnectionView: View {
             }
 
             if !missingRequiredFields.isEmpty {
-                Text("Required: \(missingRequiredFields.map(\.title).joined(separator: ", "))")
+                Text(UIStrings.requiredFields(missingRequiredFields.map(\.title).joined(separator: ", ")))
                     .font(.caption)
                     .foregroundColor(.orange)
             }
             if state.provider == .sftp {
-                Text("Tip: if you use ssh-agent, password and key file can stay empty.")
+                Text(UIStrings.sshAgentTip)
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -714,7 +714,7 @@ struct AddConnectionView: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
+        panel.prompt = UIStrings.choosePrompt
         return panel
     }
 
@@ -724,7 +724,7 @@ struct AddConnectionView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
+        panel.prompt = UIStrings.choosePrompt
         return panel
     }
 
@@ -770,7 +770,7 @@ struct AddConnectionView: View {
                 // the token is discarded so the account step cannot
                 // continue with a remote that can never mount.
                 if signingInProvider == .oneDrive {
-                    finishing = "Looking up your OneDrive drive ..."
+                    finishing = UIStrings.lookingUpOneDriveDrive
                     guard let accessToken = AccountIdentityResolver.parseAccessToken(from: token),
                           let drive = await AccountIdentityResolver.oneDriveDefaultDrive(accessToken: accessToken, session: resolverSession) else {
                         state.oauthToken = nil
@@ -782,7 +782,7 @@ struct AddConnectionView: View {
                 // Create the remote immediately so the account can be
                 // identified right after sign-in - the user must see
                 // which account the browser actually picked.
-                finishing = "Saving the sign-in ..."
+                finishing = UIStrings.savingSignIn
                 let remoteName = try await ensureRemoteCreated()
                 // A cancel DURING the creation (the onDisappear cleanup
                 // already ran with a nil name) must not leave the freshly
@@ -792,7 +792,7 @@ struct AddConnectionView: View {
                     return
                 }
 
-                finishing = "Identifying the account ..."
+                finishing = UIStrings.identifyingAccount
                 state.accountLabel = await AccountIdentityResolver.resolve(
                     provider: state.provider,
                     remoteName: remoteName,
@@ -816,26 +816,26 @@ struct AddConnectionView: View {
     private var optionsStep: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                LabeledRow("Drive name", footnote: "Shown in Finder; mounts at \(mountPathPreview)") {
-                    TextField("Google Drive", text: $state.volumeName)
+                LabeledRow(UIStrings.driveName, footnote: UIStrings.mountPathFootnote(mountPathPreview)) {
+                    TextField(UIStrings.googleDrivePlaceholder, text: $state.volumeName)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 240)
                 }
-                LabeledRow("Remote folder", footnote: "Optional: mount only this folder of the account instead of its whole root (e.g. Photos). Combine with account reuse to expose different folders as separate drives.") {
-                    TextField("Whole drive (root)", text: $state.remotePath)
+                LabeledRow(UIStrings.remoteFolder, footnote: UIStrings.remoteFolderFootnote) {
+                    TextField(UIStrings.wholeDrivePlaceholder, text: $state.remotePath)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 240)
                 }
-                LabeledRow("Custom mount path", footnote: customPathFootnote) {
+                LabeledRow(UIStrings.customMountPath, footnote: customPathFootnote) {
                     HStack {
                         Toggle("", isOn: $state.useCustomMountPath)
                             .toggleStyle(.checkbox)
                             .labelsHidden()
-                        TextField("/Users/you/mounts/drive", text: $state.customMountPath)
+                        TextField(UIStrings.customPathPlaceholder, text: $state.customMountPath)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 240)
                             .disabled(!state.useCustomMountPath)
-                        Button("Choose...") {
+                        Button(UIStrings.choose) {
                             chooseMountDirectory()
                         }
                         .disabled(!state.useCustomMountPath)
@@ -846,7 +846,7 @@ struct AddConnectionView: View {
                         .font(.caption)
                         .foregroundColor(.orange)
                 }
-                LabeledRow("Mount engine", footnote: state.backend.explanation) {
+                LabeledRow(UIStrings.mountEngine, footnote: state.backend.explanation) {
                     Picker("", selection: $state.backend) {
                         ForEach(MountBackend.allCases) { backend in
                             PickerOption(title: backend.displayName, value: backend)
@@ -855,12 +855,12 @@ struct AddConnectionView: View {
                     .pickerStyle(.menu)
                     .frame(width: 200)
                 }
-                Toggle("Read-only mount", isOn: $state.readOnly)
-                Toggle("Mount automatically when \(Brand.appName) starts", isOn: $state.mountAtLogin)
+                Toggle(UIStrings.readOnlyMount, isOn: $state.readOnly)
+                Toggle(UIStrings.mountAtLogin, isOn: $state.mountAtLogin)
 
                 Divider()
 
-                LabeledRow("Streaming preset (VFS cache)", footnote: selectedModeExplanation) {
+                LabeledRow(UIStrings.streamingPreset, footnote: selectedModeExplanation) {
                     Picker("", selection: $state.vfs.cacheMode) {
                         ForEach(VFSMode.allCases) { mode in
                             PickerOption(title: mode.displayName, value: mode)
@@ -870,32 +870,32 @@ struct AddConnectionView: View {
                     .frame(width: 240)
                 }
 
-                DisclosureGroup("Advanced cache and transfer settings", isExpanded: $state.showAdvanced) {
+                DisclosureGroup(UIStrings.advancedCacheSettings, isExpanded: $state.showAdvanced) {
                     VStack(alignment: .leading, spacing: 10) {
                         Stepper(value: Binding(
                             get: { state.vfs.cacheMaxSizeGB ?? 5 },
                             set: { state.vfs.cacheMaxSizeGB = $0 }
                         ), in: 1...500) {
-                            Text("Max cache size: \(state.vfs.cacheMaxSizeGB ?? 0) GB")
+                            Text(UIStrings.maxCacheSize(state.vfs.cacheMaxSizeGB ?? 0))
                         }
                         Stepper(value: Binding(
                             get: { state.vfs.cacheMaxAgeHours ?? 24 },
                             set: { state.vfs.cacheMaxAgeHours = $0 }
                         ), in: 1...720) {
-                            Text("Cache max age: \(state.vfs.cacheMaxAgeHours ?? 0) h")
+                            Text(UIStrings.cacheMaxAge(state.vfs.cacheMaxAgeHours ?? 0))
                         }
                         Stepper(value: $state.vfs.readChunkSizeMB, in: 4...256, step: 4) {
-                            Text("Read chunk size: \(state.vfs.readChunkSizeMB) MB")
+                            Text(UIStrings.readChunkSize(state.vfs.readChunkSizeMB))
                         }
                         Stepper(value: Binding(
                             get: { state.vfs.readAheadMB ?? 0 },
                             set: { state.vfs.readAheadMB = $0 }
                         ), in: 0...1024, step: 32) {
-                            Text("Read ahead: \(state.vfs.readAheadMB ?? 0) MB (full mode)")
+                            Text(UIStrings.readAhead(state.vfs.readAheadMB ?? 0))
                         }
-                        Toggle("Skip com.apple.* extended attributes", isOn: $state.vfs.ignoreAppleXattr)
-                        LabeledRow("Extra rclone flags", footnote: "Whitespace separated; appended verbatim to the mount command.") {
-                            TextField("--vfs-read-chunk-streams 4", text: $state.extraArguments)
+                        Toggle(UIStrings.skipAppleXattrs, isOn: $state.vfs.ignoreAppleXattr)
+                        LabeledRow(UIStrings.extraRcloneFlags, footnote: UIStrings.extraFlagsFootnote) {
+                            TextField(UIStrings.extraFlagsPlaceholder, text: $state.extraArguments)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 240)
                         }
@@ -912,7 +912,7 @@ struct AddConnectionView: View {
     }
 
     private var customPathFootnote: String {
-        "Leave off to mount under /Volumes (first mount asks for your Mac password once)."
+        UIStrings.customMountPathFootnote
     }
 
     private var mountPathPreview: String {
@@ -924,11 +924,11 @@ struct AddConnectionView: View {
     private var encryptionStep: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Toggle("Encrypt this drive (rclone crypt)", isOn: $state.cryptEnabled)
+                Toggle(UIStrings.encryptThisDrive, isOn: $state.cryptEnabled)
                 if state.cryptEnabled {
                     GroupBox {
                         VStack(alignment: .leading, spacing: 12) {
-                            LabeledRow("File name handling", footnote: "How file names appear in the cloud.") {
+                            LabeledRow(UIStrings.fileNameHandling, footnote: UIStrings.fileNameHandlingFootnote) {
                                 Picker("", selection: $state.cryptFilenameEncryption) {
                                     ForEach(FilenameEncryption.allCases) { mode in
                                         PickerOption(title: mode.displayName, value: mode)
@@ -937,29 +937,29 @@ struct AddConnectionView: View {
                                 .pickerStyle(.menu)
                                 .frame(width: 280)
                             }
-                            Toggle("Encrypt directory names", isOn: $state.cryptDirectoryNames)
+                            Toggle(UIStrings.encryptDirectoryNames, isOn: $state.cryptDirectoryNames)
                             Divider()
-                            LabeledRow("Password", footnote: "Client-side encryption. Files are unreadable in the cloud without it.") {
-                                SecureField("Password", text: $state.cryptPassword)
+                            LabeledRow(UIStrings.passwordRow, footnote: UIStrings.passwordFootnote) {
+                                SecureField(UIStrings.password, text: $state.cryptPassword)
                                     .textFieldStyle(.roundedBorder)
                                     .frame(width: 240)
                             }
                             HStack {
-                                Button("Generate Strong Password") {
+                                Button(UIStrings.generateStrongPassword) {
                                     state.cryptPassword = Self.generatePassword()
                                 }
                             }
-                            Toggle("Use a file-name salt (password2)", isOn: $state.cryptUseSalt)
+                            Toggle(UIStrings.useFileNameSalt, isOn: $state.cryptUseSalt)
                             if state.cryptUseSalt {
-                                LabeledRow("Salt") {
-                                    SecureField("Optional salt", text: $state.cryptSalt)
+                                LabeledRow(UIStrings.salt) {
+                                    SecureField(UIStrings.optionalSalt, text: $state.cryptSalt)
                                         .textFieldStyle(.roundedBorder)
                                         .frame(width: 240)
                                 }
                             }
                         }
                     }
-                    Label("Keep these passwords safe - they CANNOT be recovered or reset. Losing them makes the drive's contents permanently unreadable.", systemImage: "exclamationmark.triangle")
+                    Label(UIStrings.keepPasswordsSafe, systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundColor(.orange)
                         .padding(.top, 4)
@@ -985,21 +985,21 @@ struct AddConnectionView: View {
             VStack(alignment: .leading, spacing: 14) {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 6) {
-                        reviewRow("Provider", state.provider.displayName)
+                        reviewRow(UIStrings.provider, state.provider.displayName)
                         if let account = reviewAccountLabel {
-                            reviewRow("Account", account)
+                            reviewRow(UIStrings.account, account)
                         }
                         if let folder = sanitizedWizardRemotePath {
-                            reviewRow("Folder", folder)
+                            reviewRow(UIStrings.folder, folder)
                         }
-                        reviewRow("Volume", mountPathPreview)
-                        reviewRow("Engine", state.backend.displayName)
-                        reviewRow("Streaming", state.vfs.cacheMode.displayName +
-                            (state.vfs.cacheMaxSizeGB.map { " - cache cap \($0) GB" } ?? ""))
-                        if state.readOnly { reviewRow("Access", "Read-only") }
-                        if state.mountAtLogin { reviewRow("Start", "Mounts at login") }
+                        reviewRow(UIStrings.volume, mountPathPreview)
+                        reviewRow(UIStrings.engineRow, state.backend.displayName)
+                        reviewRow(UIStrings.streaming, state.vfs.cacheMode.displayName +
+                            (state.vfs.cacheMaxSizeGB.map { UIStrings.cacheCapSuffix($0) } ?? ""))
+                        if state.readOnly { reviewRow(UIStrings.access, UIStrings.readOnlyValue) }
+                        if state.mountAtLogin { reviewRow(UIStrings.start, UIStrings.mountsAtLogin) }
                         if state.cryptEnabled {
-                            reviewRow("Encryption", "rclone crypt - \(state.cryptFilenameEncryption.displayName)")
+                            reviewRow(UIStrings.encryption, UIStrings.cryptSummary(state.cryptFilenameEncryption.displayName))
                         }
                     }
                 }
@@ -1014,7 +1014,7 @@ struct AddConnectionView: View {
                     case .notRun, .failed: EmptyView()
                     case .running: ProgressView().controlSize(.small)
                     case .passed:
-                        Label("Connected", systemImage: "checkmark.circle.fill")
+                        Label(UIStrings.connected, systemImage: "checkmark.circle.fill")
                             .foregroundColor(.green)
                     }
                     Spacer()
@@ -1031,12 +1031,12 @@ struct AddConnectionView: View {
                     .frame(maxHeight: 96, alignment: .topLeading)
                 }
 
-                Text("Testing signs in, lists the root folder, and (for OAuth) refreshes the token - it verifies everything end to end before the drive is saved.")
+                Text(UIStrings.testingDescription)
                     .font(.caption)
                     .foregroundColor(.secondary)
 
                 Divider()
-                Toggle("Mount now", isOn: $state.mountNow)
+                Toggle(UIStrings.mountNow, isOn: $state.mountNow)
             }
             .padding(16)
         }
@@ -1044,9 +1044,9 @@ struct AddConnectionView: View {
 
     private var testButtonTitle: String {
         switch testState {
-        case .running: return "Testing ..."
-        case .passed: return "Test Again"
-        default: return "Test Connection"
+        case .running: return UIStrings.testing
+        case .passed: return UIStrings.testAgain
+        default: return UIStrings.testConnection
         }
     }
 
@@ -1180,7 +1180,7 @@ struct AddConnectionView: View {
             // Defensive re-check (the options step already blocks this;
             // external state could have changed since).
             if let conflict = store.conflictingDrive(mountPath: mountPath, excluding: editingID ?? UUID()) {
-                throw WizardError.validation("\(conflict.name) already mounts at \(mountPath). Choose a different folder or drive name.")
+                throw WizardError.validation(UIStrings.mountPathConflict(drive: conflict.name, path: mountPath))
             }
 
             var drive = CloudDrive(name: volumeName, remoteName: remoteName, provider: state.provider, mountPath: mountPath)
@@ -1348,7 +1348,7 @@ struct CredentialFieldRow: View {
                     TextField(field.placeholder, text: value)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 220)
-                    Button("Browse") { chooseKeyFile() }
+                    Button(UIStrings.browse) { chooseKeyFile() }
                 }
             }
         }
@@ -1391,35 +1391,35 @@ struct OAuthPane: View {
 
             if token != nil {
                 if let accountLabel {
-                    Label("Signed in as \(accountLabel)", systemImage: "checkmark.circle.fill")
+                    Label(UIStrings.signedInAs(accountLabel), systemImage: "checkmark.circle.fill")
                         .foregroundColor(.green)
                         .font(.callout)
                 } else {
-                    Label("Signed in - account authorized", systemImage: "checkmark.circle.fill")
+                    Label(UIStrings.signedIn, systemImage: "checkmark.circle.fill")
                         .foregroundColor(.green)
                         .font(.callout)
                 }
-                Button("Sign in again") { onStart() }
+                Button(UIStrings.signInAgain) { onStart() }
                     .disabled(running)
             } else if running {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Waiting for you to finish signing in ...")
+                        Text(UIStrings.waitingForSignIn)
                     }
-                    Text("Your browser has opened the \(provider.displayName) sign-in page. Complete it there, and this window will continue automatically.")
+                    Text(UIStrings.browserSignInInstructions(provider.displayName))
                         .font(.caption).foregroundColor(.secondary)
-                    Button("Cancel sign-in") { onCancel() }
+                    Button(UIStrings.cancelSignIn) { onCancel() }
                 }
             } else {
                 Button {
                     onStart()
                 } label: {
-                    Label("Sign in with \(provider.displayName)", systemImage: "safari")
+                    Label(UIStrings.signInWith(provider.displayName), systemImage: "safari")
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
-                Text("Opens your browser for the official sign-in flow. \(Brand.appName) never sees your password; it only stores the resulting access token in your local rclone config (mode 600).")
+                Text(UIStrings.signInFlowNote)
                     .font(.caption).foregroundColor(.secondary)
             }
         }

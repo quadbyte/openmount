@@ -342,7 +342,7 @@ struct AddConnectionViewTests {
         #expect(WizardError.missingRemoteSection(name: "gdrive").errorDescription?
             .contains("gdrive") == true)
         let changed = WizardError.providerChanged(signedIn: .googleDrive, current: .sftp).errorDescription ?? ""
-        #expect(changed.contains("Google Drive"))
+        #expect(changed.contains("Google Drive")) // ui-strings:allow - fixture data, not app copy
         #expect(changed.contains("SFTP"))
         #expect(WizardError.validation("bad input").errorDescription == "bad input")
     }
@@ -356,7 +356,7 @@ struct AddConnectionViewTests {
         let view = makeView(fx, world)
         let body = view.body
 
-        #expect(allTexts(in: body).contains("Choose a provider"))
+        #expect(allTexts(in: body).contains(UIStrings.chooseAProvider))
         #expect(allTexts(in: body).contains("Step 1 of 5"))
         #expect(allTexts(in: body).contains { $0.contains("Every drive mounts as a real volume under /Volumes") })
 
@@ -378,7 +378,7 @@ struct AddConnectionViewTests {
         for provider in ProviderKind.allCases {
             #expect(allCardTexts.contains(provider.displayName))
         }
-        #expect(probeButtons(in: body).contains { $0.labelText == "Cancel" })
+        #expect(probeButtons(in: body).contains { $0.labelText == UIStrings.cancel.displayString })
 
         // A fresh construction at another provider renders the selected
         // card (state.select returned true there).
@@ -408,7 +408,7 @@ struct AddConnectionViewTests {
             createdCryptRemoteName: "made_crypt"
         )
         let view = makeView(fx, world, state: state)
-        let cancel = probeButtons(in: view.body).first { $0.labelText == "Cancel" }
+        let cancel = probeButtons(in: view.body).first { $0.labelText == UIStrings.cancel.displayString }
         cancel?.tap()
         await waitFor { (fx.rcloneCalls().filter { $0.contains("config delete") }).count >= 2 }
         let deletes = fx.rcloneCalls().filter { $0.contains("config delete") }
@@ -438,30 +438,30 @@ struct AddConnectionViewTests {
         // Provider step: no Back, Continue present.
         let providerView = makeView(fx, world)
         let providerButtons = probeButtons(in: providerView.body).compactMap(\.labelText)
-        #expect(!providerButtons.contains("Back"))
-        #expect(providerButtons.contains("Continue"))
-        probeButtons(in: providerView.body).first { $0.labelText == "Continue" }?.tap()
+        #expect(!providerButtons.contains(UIStrings.back.displayString))
+        #expect(providerButtons.contains(UIStrings.continue_.displayString))
+        probeButtons(in: providerView.body).first { $0.labelText == UIStrings.continue_.displayString }?.tap()
 
         // Account step: Back appears; tapping it navigates (copy-local).
         let accountView = makeView(fx, world, state: WizardState(step: .account, oauthToken: tokenBlob))
         let accountButtons = probeButtons(in: accountView.body).compactMap(\.labelText)
-        #expect(accountButtons.contains("Back"))
-        #expect(accountButtons.contains("Continue"))
-        probeButtons(in: accountView.body).first { $0.labelText == "Back" }?.tap()
+        #expect(accountButtons.contains(UIStrings.back.displayString))
+        #expect(accountButtons.contains(UIStrings.continue_.displayString))
+        probeButtons(in: accountView.body).first { $0.labelText == UIStrings.back.displayString }?.tap()
 
         // Options step: Continue taps the options branch.
         let optionsView = makeView(fx, world, state: WizardState(step: .options, volumeName: "X"))
-        probeButtons(in: optionsView.body).first { $0.labelText == "Continue" }?.tap()
+        probeButtons(in: optionsView.body).first { $0.labelText == UIStrings.continue_.displayString }?.tap()
 
         // Encryption step with a full password: Continue taps the
         // encryption branch and renders the review footer.
         let encryptionView = makeView(fx, world, state: WizardState(step: .encryption, cryptEnabled: true, cryptPassword: "pw"))
-        probeButtons(in: encryptionView.body).first { $0.labelText == "Continue" }?.tap()
+        probeButtons(in: encryptionView.body).first { $0.labelText == UIStrings.continue_.displayString }?.tap()
 
         // Review step: the footer switches to Add Drive.
         let reviewView = makeView(fx, world, state: WizardState(step: .review))
-        #expect(probeButtons(in: reviewView.body).compactMap(\.labelText).contains("Add Drive"))
-        probeButtons(in: reviewView.body).first { $0.labelText == "Add Drive" }?.tap()
+        #expect(probeButtons(in: reviewView.body).compactMap(\.labelText).contains(UIStrings.addDrive.displayString))
+        probeButtons(in: reviewView.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
     }
 
     @Test func workingFooterShowsProgress() {
@@ -486,7 +486,7 @@ struct AddConnectionViewTests {
 
         // Account: oauth with a token renders signed-in state.
         let signedIn = makeView(fx, world, state: WizardState(step: .account, oauthToken: tokenBlob))
-        #expect(allTexts(in: signedIn.body).contains("Signed in - account authorized"))
+        #expect(allTexts(in: signedIn.body).contains(UIStrings.signedIn.displayString))
 
         // Account: credentials with missing required fields.
         let incomplete = makeView(fx, world, state: WizardState(step: .account, provider: .sftp))
@@ -504,11 +504,11 @@ struct AddConnectionViewTests {
 
         // Encryption: crypt on without a password.
         let needsPassword = makeView(fx, world, state: WizardState(step: .encryption, cryptEnabled: true))
-        #expect(allTexts(in: needsPassword.body).contains("Encrypt this drive (rclone crypt)"))
+        #expect(allTexts(in: needsPassword.body).contains(UIStrings.encryptThisDrive.displayString))
 
         // Encryption: salt requested but empty.
         let needsSalt = makeView(fx, world, state: WizardState(step: .encryption, cryptEnabled: true, cryptPassword: "pw", cryptUseSalt: true))
-        #expect(allTexts(in: needsSalt.body).contains("Use a file-name salt (password2)"))
+        #expect(allTexts(in: needsSalt.body).contains(UIStrings.useFileNameSalt.displayString))
     }
 
     // MARK: - Alert plumbing
@@ -527,7 +527,7 @@ struct AddConnectionViewTests {
         #expect(allTexts(in: failing.body).contains("boom"))
         // The OK action exists (tapping a never-presented alert is a
         // no-op that covers the action closure).
-        probeButtons(in: failing.body).first { $0.labelText == "OK" }?.tap()
+        probeButtons(in: failing.body).first { $0.labelText == UIStrings.ok.displayString }?.tap()
 
         // set(false) clears the message (copy-local; line executes).
         let view = makeView(fx, world)
@@ -546,7 +546,7 @@ struct AddConnectionViewTests {
         // Fresh: the big sign-in button.
         let fresh = OAuthPane(provider: .googleDrive, token: nil, accountLabel: nil, running: false, onStart: { started = true }, onCancel: { cancelled = true })
         let freshTexts = allTexts(in: fresh.body)
-        #expect(freshTexts.contains("Google Drive"))
+        #expect(freshTexts.contains("Google Drive")) // ui-strings:allow - fixture data, not app copy
         #expect(freshTexts.contains { $0.contains("Personal and Shared Drives") })
         #expect(freshTexts.contains { $0.contains("Opens your browser for the official sign-in flow") })
         let freshButton = probeButtons(in: fresh.body).first
@@ -557,9 +557,9 @@ struct AddConnectionViewTests {
         // Waiting: progress copy and cancel.
         let waiting = OAuthPane(provider: .dropbox, token: nil, accountLabel: nil, running: true, onStart: {}, onCancel: { cancelled = true })
         let waitingTexts = allTexts(in: waiting.body)
-        #expect(waitingTexts.contains("Waiting for you to finish signing in ..."))
+        #expect(waitingTexts.contains(UIStrings.waitingForSignIn.displayString))
         #expect(waitingTexts.contains { $0.contains("Your browser has opened the Dropbox sign-in page") })
-        probeButtons(in: waiting.body).first { $0.labelText == "Cancel sign-in" }?.tap()
+        probeButtons(in: waiting.body).first { $0.labelText == UIStrings.cancelSignIn.displayString }?.tap()
         #expect(cancelled)
         #expect(ViewProbe.progressLabels(in: waiting.body).contains(""))
 
@@ -567,10 +567,10 @@ struct AddConnectionViewTests {
         let labeled = OAuthPane(provider: .googleDrive, token: tokenBlob, accountLabel: "me@x.com", running: false, onStart: {}, onCancel: {})
         #expect(allTexts(in: labeled.body).contains("Signed in as me@x.com"))
         let unlabeled = OAuthPane(provider: .googleDrive, token: tokenBlob, accountLabel: nil, running: false, onStart: {}, onCancel: {})
-        #expect(allTexts(in: unlabeled.body).contains("Signed in - account authorized"))
+        #expect(allTexts(in: unlabeled.body).contains(UIStrings.signedIn.displayString))
         // Sign in again is present (disabled while running, but tap is
         // invoked directly by the probe).
-        #expect(probeButtons(in: labeled.body).contains { $0.labelText == "Sign in again" })
+        #expect(probeButtons(in: labeled.body).contains { $0.labelText == UIStrings.signInAgain.displayString })
     }
 
     @Test func oauthSignInCapturesTokenButCreatesNoRemoteWithoutState() async {
@@ -646,7 +646,7 @@ struct AddConnectionViewTests {
         seeded.createdRemoteName = "onedrive-remote"
         let view = makeView(fx, world, state: seeded, resolverSession: StubbedSession.make())
 
-        let again = probeButtons(in: view.body).first { $0.labelText == "Sign in again" }
+        let again = probeButtons(in: view.body).first { $0.labelText == UIStrings.signInAgain.displayString }
         #expect(again != nil)
 
         // The graph endpoint is a FIXED URL shared with the resolver
@@ -703,7 +703,7 @@ struct AddConnectionViewTests {
         seeded.createdRemoteName = "gdrive-remote"
         let view = makeView(fx, world, state: seeded)
 
-        let again = probeButtons(in: view.body).first { $0.labelText == "Sign in again" }
+        let again = probeButtons(in: view.body).first { $0.labelText == UIStrings.signInAgain.displayString }
         #expect(again != nil)
         again?.tap()
 
@@ -721,7 +721,7 @@ struct AddConnectionViewTests {
         #expect(!panel.canChooseFiles)
         #expect(panel.canChooseDirectories)
         #expect(!panel.allowsMultipleSelection)
-        #expect(panel.prompt == "Choose")
+        #expect(panel.prompt == UIStrings.choosePrompt)
     }
 
     @Test func chooseMountDirectoryFillsParentPlusDriveSlug() {
@@ -740,7 +740,7 @@ struct AddConnectionViewTests {
             fx, world, state: state,
             pickMountDirectory: { URL(fileURLWithPath: "/Users/you/mounts") }
         )
-        let choose = probeButtons(in: view.body).first { $0.labelText == "Choose..." }
+        let choose = probeButtons(in: view.body).first { $0.labelText == UIStrings.choose.displayString }
         #expect(choose != nil)
         choose?.tap()
         // Copy-local probe semantics: the tap executes the action (the
@@ -883,7 +883,7 @@ struct AddConnectionViewTests {
         state.volumeName = "Media Renamed"
         let view = makeView(fx, world, state: state, editingTarget: drive)
 
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
 
         // The save ran: the store still holds ONE drive (same id), with
         // the new name; the remount cycled back to mounted.
@@ -931,7 +931,7 @@ struct AddConnectionViewTests {
         #expect(panel.canChooseFiles)
         #expect(!panel.canChooseDirectories)
         #expect(!panel.allowsMultipleSelection)
-        #expect(panel.prompt == "Choose")
+        #expect(panel.prompt == UIStrings.choosePrompt)
     }
 
     @Test func oauthSignInWithoutABinarySurfacesTheError() async {
@@ -967,8 +967,8 @@ struct AddConnectionViewTests {
         // pane; its Cancel sign-in button cancels the shared flow.
         let waitingView = makeView(fx, world, state: WizardState(step: .account, provider: .googleDrive), oauthRunning: true)
         let waitingTexts = allTexts(in: waitingView.body)
-        #expect(waitingTexts.contains("Waiting for you to finish signing in ..."))
-        probeButtons(in: waitingView.body).first { $0.labelText == "Cancel sign-in" }?.tap()
+        #expect(waitingTexts.contains(UIStrings.waitingForSignIn.displayString))
+        probeButtons(in: waitingView.body).first { $0.labelText == UIStrings.cancelSignIn.displayString }?.tap()
 
         await waitFor { world.oauth.phase != .waitingForBrowser }
         #expect(world.oauth.phase == .failed("Sign-in cancelled."))
@@ -1020,8 +1020,8 @@ struct AddConnectionViewTests {
 
         let view = makeView(fx, world, state: WizardState(step: .account, provider: .googleDrive))
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Account"))
-        #expect(texts.contains("New account - sign in"))
+        #expect(texts.contains(UIStrings.account))
+        #expect(texts.contains(UIStrings.newAccountOption))
         // The picker title carries the label; the drive count footnote
         // appears for the shared remote.
         #expect(texts.contains { $0.contains("user@work.com") })
@@ -1037,8 +1037,8 @@ struct AddConnectionViewTests {
         // Credentials-kind picker copy differs.
         let sftpView = makeView(fx, world, state: WizardState(step: .account, provider: .sftp))
         let sftpTexts = allTexts(in: sftpView.body)
-        #expect(sftpTexts.contains("Connection"))
-        #expect(sftpTexts.contains("New connection - enter credentials"))
+        #expect(sftpTexts.contains(UIStrings.connection))
+        #expect(sftpTexts.contains(UIStrings.newConnectionOption))
     }
 
     @Test func reuseConfirmationAndMissingSectionStatesRender() {
@@ -1053,8 +1053,8 @@ struct AddConnectionViewTests {
         let texts = allTexts(in: reusing.body)
         #expect(texts.contains { $0.contains("Reuses the saved sign-in for main@x.com") })
         #expect(texts.contains { $0.contains("no new authorization needed") })
-        #expect(texts.contains("Account label"))
-        #expect(texts.contains("e.g. Work, Personal"))
+        #expect(texts.contains(UIStrings.accountLabel))
+        #expect(texts.contains(UIStrings.credentialLabelExample))
 
         let missing = makeView(fx, world, state: WizardState(step: .account, provider: .googleDrive, reusedRemoteName: "gd1", reuseMissingSection: true))
         #expect(allTexts(in: missing.body).contains { $0.contains("connection is missing from rclone.conf") })
@@ -1071,7 +1071,7 @@ struct AddConnectionViewTests {
         defer { fx.cleanup() }
         let world = makeWorld(fx)
         let view = makeView(fx, world, state: WizardState(step: .account, provider: .googleDrive, reusedRemoteName: "ghost"))
-        #expect(allTexts(in: view.body).contains { $0.contains("the saved account") })
+        #expect(allTexts(in: view.body).contains { $0.contains(UIStrings.theSavedAccount) })
     }
 
     @Test func finishingStateRendersTheSilentWorkRow() {
@@ -1080,7 +1080,7 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx)
         let view = makeView(fx, world, state: WizardState(step: .account), finishing: "Saving the sign-in ...")
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Saving the sign-in ..."))
+        #expect(texts.contains(UIStrings.savingSignIn))
         #expect(ViewProbe.progressLabels(in: view.body).contains(""))
     }
 
@@ -1091,13 +1091,13 @@ struct AddConnectionViewTests {
 
         // Incomplete sftp: no account context, no label row.
         let incomplete = makeView(fx, world, state: WizardState(step: .account, provider: .sftp))
-        #expect(!allTexts(in: incomplete.body).contains("Account label"))
+        #expect(!allTexts(in: incomplete.body).contains(UIStrings.accountLabel))
 
         // Complete host+user: the suggested label becomes the
         // placeholder.
         let complete = makeView(fx, world, state: WizardState(step: .account, provider: .sftp, credentials: ["host": "srv.example.com", "user": "deploy"]))
         let texts = allTexts(in: complete.body)
-        #expect(texts.contains("Account label"))
+        #expect(texts.contains(UIStrings.accountLabel))
         #expect(texts.contains("deploy@srv.example.com"))
     }
 
@@ -1109,9 +1109,9 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx)
         let view = makeView(fx, world, state: WizardState(step: .account, provider: .s3))
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Service"))
-        #expect(texts.contains("AWS S3"))
-        #expect(texts.contains("S3-compatible (Wasabi, MinIO, ...)"))
+        #expect(texts.contains(UIStrings.service))
+        #expect(texts.contains(UIStrings.awsS3))
+        #expect(texts.contains(UIStrings.s3Compatible))
         #expect(texts.contains("Required: Access Key ID, Secret Access Key"))
 
         // Service picker: setting the same value is a no-op, switching
@@ -1147,17 +1147,17 @@ struct AddConnectionViewTests {
         // Number and path field kinds render their own widths.
         #expect(countNodes(view.body, prefix: "TextField") >= 3)
         #expect(countNodes(view.body, prefix: "SecureField") == 1)
-        #expect(probeButtons(in: view.body).contains { $0.labelText == "Browse" })
+        #expect(probeButtons(in: view.body).contains { $0.labelText == UIStrings.browse.displayString })
 
         // The Browse button routes through the injected seam (the real
         // NSOpenPanel would block the headless probe forever).
         let picked = fx.root.appendingPathComponent("picked-key")
         let view2 = makeView(fx, world, state: WizardState(step: .account, provider: .sftp)) { picked }
-        let browse = probeButtons(in: view2.body).first { $0.labelText == "Browse" }
+        let browse = probeButtons(in: view2.body).first { $0.labelText == UIStrings.browse.displayString }
         browse?.tap()
         // A nil seam result is also handled.
         let view3 = makeView(fx, world, state: WizardState(step: .account, provider: .sftp)) { nil }
-        probeButtons(in: view3.body).first { $0.labelText == "Browse" }?.tap()
+        probeButtons(in: view3.body).first { $0.labelText == UIStrings.browse.displayString }?.tap()
     }
 
     // MARK: - Options step
@@ -1170,23 +1170,23 @@ struct AddConnectionViewTests {
         vfs.cacheMaxSizeGB = nil
         let view = makeView(fx, world, state: WizardState(step: .options, volumeName: "Media", remotePath: "Photos", backend: .fuse, vfs: vfs))
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Drive name"))
+        #expect(texts.contains(UIStrings.driveName))
         #expect(texts.contains { $0.contains("mounts at /Volumes/Media") })
-        #expect(texts.contains("Remote folder"))
+        #expect(texts.contains(UIStrings.remoteFolder))
         #expect(texts.contains { $0.contains("Optional: mount only this folder") })
-        #expect(texts.contains("Custom mount path"))
+        #expect(texts.contains(UIStrings.customMountPath))
         #expect(texts.contains { $0.contains("Leave off to mount under /Volumes") })
-        #expect(texts.contains("Mount engine"))
+        #expect(texts.contains(UIStrings.mountEngine))
         #expect(texts.contains { $0.contains("rclone mount over FUSE-T or macFUSE") })
-        #expect(texts.contains("Read-only mount"))
+        #expect(texts.contains(UIStrings.readOnlyMount.displayString))
         #expect(texts.contains("Mount automatically when OpenMount starts"))
-        #expect(texts.contains("Streaming preset (VFS cache)"))
+        #expect(texts.contains(UIStrings.streamingPreset))
         #expect(texts.contains { $0.contains("large media streams smoothly") })
-        #expect(texts.contains("Advanced cache and transfer settings"))
+        #expect(texts.contains(UIStrings.advancedCacheSettings.displayString))
         // DisclosureGroup builds its content eagerly: the advanced
         // steppers render even collapsed.
         #expect(texts.contains("Read ahead: 0 MB (full mode)"))
-        #expect(texts.contains("Skip com.apple.* extended attributes"))
+        #expect(texts.contains(UIStrings.skipAppleXattrs.displayString))
         #expect(texts.contains { $0.contains("Whitespace separated") })
         #expect(texts.contains("Max cache size: 0 GB"))
         #expect(texts.contains("Cache max age: 24 h"))
@@ -1220,24 +1220,24 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx)
 
         let plain = makeView(fx, world, state: WizardState(step: .encryption))
-        #expect(allTexts(in: plain.body).contains("Encrypt this drive (rclone crypt)"))
+        #expect(allTexts(in: plain.body).contains(UIStrings.encryptThisDrive.displayString))
 
         let crypt = makeView(fx, world, state: WizardState(
             step: .encryption, cryptEnabled: true, cryptFilenameEncryption: .obfuscate,
             cryptDirectoryNames: false, cryptUseSalt: true
         ))
         let texts = allTexts(in: crypt.body)
-        #expect(texts.contains("File name handling"))
+        #expect(texts.contains(UIStrings.fileNameHandling))
         #expect(texts.contains("Obfuscate (lightly obscured names)"))
-        #expect(texts.contains("Encrypt directory names"))
-        #expect(texts.contains("Password"))
+        #expect(texts.contains(UIStrings.encryptDirectoryNames.displayString))
+        #expect(texts.contains(UIStrings.passwordRow))
         #expect(texts.contains { $0.contains("they CANNOT be recovered") })
-        #expect(texts.contains("Salt"))
-        #expect(texts.contains("Generate Strong Password"))
+        #expect(texts.contains(UIStrings.salt))
+        #expect(texts.contains(UIStrings.generateStrongPassword.displayString))
 
         // The generator produces a 24-character password from the safe
         // alphabet (SecRandom success path).
-        let generate = probeButtons(in: crypt.body).first { $0.labelText == "Generate Strong Password" }
+        let generate = probeButtons(in: crypt.body).first { $0.labelText == UIStrings.generateStrongPassword.displayString }
         generate?.tap()
 
         // Salt field binding reads and writes.
@@ -1258,21 +1258,21 @@ struct AddConnectionViewTests {
             cryptEnabled: true, mountNow: false
         ))
         let texts = allTexts(in: view.body)
-        #expect(texts.contains("Provider"))
+        #expect(texts.contains(UIStrings.provider))
         #expect(texts.contains("SFTP"))
-        #expect(texts.contains("Account"))
+        #expect(texts.contains(UIStrings.account))
         #expect(texts.contains("me@nas.local"))
-        #expect(texts.contains("Folder"))
+        #expect(texts.contains(UIStrings.folder))
         #expect(texts.contains("Photos"))
-        #expect(texts.contains("Volume"))
-        #expect(texts.contains("Engine"))
-        #expect(texts.contains("Streaming"))
-        #expect(texts.contains("Read-only"))
-        #expect(texts.contains("Mounts at login"))
+        #expect(texts.contains(UIStrings.volume))
+        #expect(texts.contains(UIStrings.engineRow))
+        #expect(texts.contains(UIStrings.streaming))
+        #expect(texts.contains(UIStrings.readOnlyValue))
+        #expect(texts.contains(UIStrings.mountsAtLogin))
         #expect(texts.contains { $0.contains("rclone crypt - Standard (encrypt names)") })
-        #expect(texts.contains("Mount now"))
+        #expect(texts.contains(UIStrings.mountNow.displayString))
         #expect(texts.contains { $0.contains("Testing signs in, lists the root folder") })
-        #expect(probeButtons(in: view.body).contains { $0.labelText == "Test Connection" })
+        #expect(probeButtons(in: view.body).contains { $0.labelText == UIStrings.testConnection })
     }
 
     @Test func reviewTestStatesRenderAllVerdicts() {
@@ -1281,15 +1281,15 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx)
 
         let notRun = makeView(fx, world, state: WizardState(step: .review))
-        #expect(probeButtons(in: notRun.body).contains { $0.labelText == "Test Connection" })
+        #expect(probeButtons(in: notRun.body).contains { $0.labelText == UIStrings.testConnection })
 
         let running = makeView(fx, world, state: WizardState(step: .review), testState: .running)
-        #expect(probeButtons(in: running.body).contains { $0.labelText == "Testing ..." })
+        #expect(probeButtons(in: running.body).contains { $0.labelText == UIStrings.testing })
         #expect(ViewProbe.progressLabels(in: running.body).contains(""))
 
         let passed = makeView(fx, world, state: WizardState(step: .review), testState: .passed)
-        #expect(allTexts(in: passed.body).contains("Connected"))
-        #expect(probeButtons(in: passed.body).contains { $0.labelText == "Test Again" })
+        #expect(allTexts(in: passed.body).contains(UIStrings.connected.displayString))
+        #expect(probeButtons(in: passed.body).contains { $0.labelText == UIStrings.testAgain })
         #expect(ViewProbe.imageSymbols(in: passed.body).contains("checkmark.circle.fill"))
 
         let failed = makeView(fx, world, state: WizardState(step: .review), testState: .failed("auth expired"))
@@ -1305,7 +1305,7 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx, binaries: fx.fakeBinaries(["rclone": "#!/bin/bash\necho \"$@\" >> \"\(fx.root.path)/rclone-calls.log\"\nexit 0"]))
         await wireRclone(world, fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, volumeName: "Docs", oauthToken: tokenBlob))
-        let test = probeButtons(in: view.body).first { $0.labelText == "Test Connection" }
+        let test = probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }
         test?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("lsd") } }
         #expect(fx.rcloneCalls().contains { $0.contains("lsd docs:") })
@@ -1321,7 +1321,7 @@ struct AddConnectionViewTests {
             cryptEnabled: true, cryptPassword: "pw",
             cryptSalt: "salt2", cryptUseSalt: true
         ))
-        probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }?.tap()
         await waitFor(30) { fx.configRequests().contains { $0.type == "crypt" } }
         let requests = fx.configRequests()
         let overlay = requests.first { $0.name == "google-drive_crypt" }
@@ -1346,7 +1346,7 @@ struct AddConnectionViewTests {
             cryptEnabled: true, cryptPassword: "argv-bait-marker-4f2a", // gitleaks:allow - synthetic test bait, not a credential
             cryptSalt: "salt2", cryptUseSalt: true
         ))
-        probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }?.tap()
         await waitFor(30) {
             fx.configRequests().contains { $0.parameters["password"] == "argv-bait-marker-4f2a" }
         }
@@ -1365,7 +1365,7 @@ struct AddConnectionViewTests {
         defer { fx.cleanup() }
         let world = makeWorld(fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .dropbox))
-        probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }?.tap()
         // No rclone binary: ensureRemoteCreated throws noToken before
         // any command runs; the failure path records the clean error.
         try? await Task.sleep(nanoseconds: 200_000_000)
@@ -1378,7 +1378,7 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx, binaries: fx.fakeBinaries(["rclone": "#!/bin/bash\necho \"$@\" >> \"\(fx.root.path)/rclone-calls.log\"\nexit 0"]))
         await wireRclone(world, fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, reusedRemoteName: "ghost"))
-        probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("dump") } }
         #expect(fx.rcloneCalls().contains { $0.contains("dump") })
         #expect(!fx.rcloneCalls().contains { $0.contains("lsd") })
@@ -1392,7 +1392,7 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx, binaries: fx.fakeBinaries(dumpAwareScript(fx, section: "gd1")))
         await wireRclone(world, fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, reusedRemoteName: "gd1"))
-        probeButtons(in: view.body).first { $0.labelText == "Test Connection" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }?.tap()
         await waitFor { fx.rcloneCalls().contains { $0.contains("lsd gd1:") } }
         #expect(fx.rcloneCalls().contains { $0.contains("lsd gd1:") })
         #expect(fx.configRequests().isEmpty)
@@ -1410,7 +1410,7 @@ struct AddConnectionViewTests {
             step: .review, provider: .googleDrive, oauthToken: tokenBlob,
             cryptEnabled: true, cryptPassword: "pw"
         ))
-        let test = probeButtons(in: view.body).first { $0.labelText == "Test Connection" }
+        let test = probeButtons(in: view.body).first { $0.labelText == UIStrings.testConnection }
         test?.tap()
         await waitFor(30) { fx.configRequests().contains { $0.name == "google-drive_crypt" } }
         #expect(fx.configRequests().contains { $0.name == "google-drive_crypt" })
@@ -1427,7 +1427,7 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx, binaries: fx.fakeBinaries(dumpAwareScript(fx, section: "google-drive")))
         await wireRclone(world, fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, oauthToken: tokenBlob, mountNow: false))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor(15) { fx.rcloneCalls().contains { $0.contains("config delete google-drive") } }
         #expect(fx.rcloneCalls().contains { $0.contains("config delete google-drive") })
         await waitFor(15) { fx.configRequests().contains { $0.name == "google-drive" } }
@@ -1447,10 +1447,10 @@ struct AddConnectionViewTests {
             step: .review, provider: .googleDrive, oauthToken: tokenBlob,
             mountNow: false, accountLabel: "Work"
         ))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         let drive = world.store.drives.first
-        #expect(drive?.name == "Google Drive")
+        #expect(drive?.name == "Google Drive") // ui-strings:allow - fixture data, not app copy
         #expect(drive?.mountPath == "/Volumes/Google Drive")
         #expect(drive?.accountLabel == "Work")
         #expect(drive?.crypt == nil)
@@ -1463,7 +1463,7 @@ struct AddConnectionViewTests {
         defer { fx.cleanup() }
         let world = makeWorld(fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         try? await Task.sleep(nanoseconds: 200_000_000)
         #expect(world.store.drives.isEmpty)
     }
@@ -1482,7 +1482,7 @@ struct AddConnectionViewTests {
             ],
             mountNow: true
         ))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         let drive = world.store.drives.first
         #expect(drive?.mountPath == customPath)
@@ -1511,7 +1511,7 @@ struct AddConnectionViewTests {
             step: .review, provider: .oneDrive, oauthToken: tokenBlob, mountNow: false,
             oneDriveDrive: OneDriveDrive(id: "drive-1", driveType: "personal")
         ))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         let oneDriveRequest = fx.configRequests().first
         #expect(oneDriveRequest?.parameters["drive_id"] == "drive-1")
@@ -1524,7 +1524,7 @@ struct AddConnectionViewTests {
         let world = makeWorld(fx, binaries: fx.fakeBinaries(["rclone": "#!/bin/bash\nexit 0"]))
         await wireRclone(world, fx)
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .oneDrive, oauthToken: tokenBlob))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         try? await Task.sleep(nanoseconds: 200_000_000)
         #expect(world.store.drives.isEmpty)
     }
@@ -1540,12 +1540,12 @@ struct AddConnectionViewTests {
                 "access_key_id": " AKID ", "secret_access_key": "sec", "region": "",
             ], mountNow: false
         ))
-        probeButtons(in: aws.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: aws.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         // Trimmed values; empty credentials (region) are dropped entirely.
         let s3Request = fx.configRequests().first
         #expect(s3Request?.parameters == [
-            "provider": "AWS S3",
+            "provider": "AWS S3", // ui-strings:allow - fixture data, not app copy
             "access_key_id": "AKID",
             "secret_access_key": "sec",
         ])
@@ -1561,7 +1561,7 @@ struct AddConnectionViewTests {
                 "access_key_id": "k", "secret_access_key": "s", "endpoint": "https://s3.example.com"
             ], s3IsAWS: false, mountNow: false
         ))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         #expect(fx.configRequests().contains { $0.parameters["provider"] == "Other" })
     }
@@ -1573,7 +1573,7 @@ struct AddConnectionViewTests {
         await wireRclone(world, fx)
         world.store.upsert(CloudDrive(name: "Existing", remoteName: "other", provider: .googleDrive, mountPath: "/Volumes/Google Drive"))
         let view = makeView(fx, world, state: WizardState(step: .review, provider: .googleDrive, oauthToken: tokenBlob, mountNow: false))
-        probeButtons(in: view.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: view.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         // Wait on the request log: the save runs on a MainActor task that
         // can lag seconds behind the tap under parallel-suite load.
         await waitFor(15) { fx.configRequests().contains { $0.name == "google-drive" } }
@@ -1594,7 +1594,7 @@ struct AddConnectionViewTests {
             step: .review, provider: .googleDrive, oauthToken: tokenBlob, mountNow: false,
             createdRemoteName: "google-drive", staleRemoteName: "old-token"
         ))
-        probeButtons(in: stale.body).first { $0.labelText == "Add Drive" }?.tap()
+        probeButtons(in: stale.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
         await waitFor { !world.store.drives.isEmpty }
         #expect(fx.rcloneCalls().contains { $0.contains("delete old-token") })
         // The existing created remote is reused, not recreated.
