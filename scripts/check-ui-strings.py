@@ -187,37 +187,38 @@ def blank_string_text(text):
             lit = literal_at(text, i)
             if lit is None:
                 break
-            j = i + 1
-            depth = 0
-            while j < lit[1]:
-                ch = text[j]
-                if depth == 0 and ch == "\\" and text.startswith("\\(", j):
-                    depth = 1
-                    j += 2
-                    continue
-                if depth == 0:
-                    if ch == '"':
-                        nested = literal_at(text, j)
-                        if nested is None:
-                            break
-                        for k in range(j, nested[1] + 1):
-                            out[k] = " "
-                        j = nested[1] + 1
-                        continue
-                    out[j] = "\n" if ch == "\n" else " "
-                else:
-                    if ch == "(":
-                        depth += 1
-                    elif ch == ")":
-                        depth -= 1
-                j += 1
-            out[i] = " "
-            if lit[1] < n:
-                out[lit[1]] = " "
+            blank_literal(out, text, i, lit[1])
             i = lit[1] + 1
             continue
         i += 1
     return "".join(out)
+
+
+def blank_literal(out, text, start, end):
+    """Space out the literal text[start:end] in out (quotes included),
+    keeping the code inside its interpolations. A literal nested in an
+    interpolation is literal text too: its words are not entry names, and
+    a parenthesis inside it does not open or close the interpolation."""
+    j = start + 1
+    while j < end:
+        ch = text[j]
+        if ch == "\\" and text.startswith("\\(", j):
+            depth, j = 1, j + 2
+            while j < end and depth:
+                if text[j] == '"':
+                    nested = literal_at(text, j)
+                    if nested is None:
+                        return
+                    blank_literal(out, text, j, nested[1])
+                    j = nested[1] + 1
+                    continue
+                depth += (text[j] == "(") - (text[j] == ")")
+                j += 1
+            continue
+        if ch != "\n":
+            out[j] = " "
+        j += 1
+    out[start] = out[end] = " "
 
 
 def is_copy(content):
@@ -597,6 +598,9 @@ SELF_TEST_FIXTURES = {
     static let other = LocalizedStringKey("Other")
     static func withTuple(_ pair: (Int, Int)) -> LocalizedStringKey { "Pair \(pair.0)" }
     static let notALiteral = LocalizedStringKey(quitTitle)
+    static let items = LocalizedStringKey("Items")
+    static let pending = LocalizedStringKey("pending")
+    static func itemCount(_ n: Int) -> LocalizedStringKey { "\(n == 1 ? "item (" : "items") pending" }
 }
 ''',
     "Sources/OpenMountCore/Views/Probe.swift": r'''struct P: View {
@@ -608,6 +612,7 @@ SELF_TEST_FIXTURES = {
         Button(UIStrings.greeting(name)) {}
         Button(UIStrings.cancel) { let local = "single" }
         Text(UIStrings.withTuple((1, 2)))
+        Text(UIStrings.itemCount(2))
         Text(UIStrings.derived)
         VStack { Text("inline words") }
         let title = flag ? "Ternary one" : "Ternary two"
@@ -649,15 +654,18 @@ SELF_TEST_FIXTURES = {
 
 # (argv, expected summary) for the fixtures above. Every count is pinned
 # so a rule that goes blind fails loudly instead of quietly passing.
+# "items" and "pending" are dead, and only words inside itemCount's literal
+# could hide them: a nested pluralization literal, and text after an
+# interpolation whose nested literal holds an unbalanced parenthesis.
 SELF_TEST_CASES = [
-    ([], "FAIL (3 inline, 5 suspect, 3 type, 2 dead, 2 unparsed, 5 test literals)"),
+    ([], "FAIL (3 inline, 5 suspect, 3 type, 4 dead, 2 unparsed, 5 test literals)"),
     (["--section", "Shared"],
      "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 5 test literals)"),
     (["--section", "Other"],
-     "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 5 test literals)"),
+     "FAIL (3 inline, 5 suspect, 3 type, 3 dead, 1 unparsed, 5 test literals)"),
     (["--section", "Missing"],
      "FAIL (3 inline, 5 suspect, 3 type, 0 dead, 0 unparsed, 5 test literals)"),
-    (["Tests"], "FAIL (0 inline, 0 suspect, 0 type, 2 dead, 2 unparsed, 5 test literals)"),
+    (["Tests"], "FAIL (0 inline, 0 suspect, 0 type, 4 dead, 2 unparsed, 5 test literals)"),
     (["Probe.swift", "--section", "Shared"],
      "FAIL (3 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 0 test literals)"),
 ]
