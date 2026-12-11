@@ -1160,13 +1160,12 @@ struct AddConnectionView: View {
         working = true
         defer { working = false }
         do {
-            let remoteName = try await ensureRemoteCreated()
-            let cryptSectionName = state.cryptEnabled ? try await ensureCryptOverlayCreated(baseRemoteName: remoteName) : nil
-            let crypt = state.cryptEnabled ? CryptSettings(
-                filenameEncryption: state.cryptFilenameEncryption,
-                directoryNameEncryption: state.cryptDirectoryNames,
-                usesFilenameSalt: state.cryptUseSalt && !state.cryptSalt.isEmpty
-            ) : nil
+            // Fail fast, before any remote section is created: a
+            // refused save must not leave a dangling section behind,
+            // and the conflict throw must happen in this task's first
+            // synchronous turn (no await before it) so the refusal is
+            // observably settled instead of racing the wizard's
+            // dismissal.
             let volumeName = store.uniqueVolumeName(base: effectiveVolumeName)
             let mountPath: String
             if state.useCustomMountPath, !state.customMountPath.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -1183,6 +1182,13 @@ struct AddConnectionView: View {
                 throw WizardError.validation("\(conflict.name) already mounts at \(mountPath). Choose a different folder or drive name.")
             }
 
+            let remoteName = try await ensureRemoteCreated()
+            let cryptSectionName = state.cryptEnabled ? try await ensureCryptOverlayCreated(baseRemoteName: remoteName) : nil
+            let crypt = state.cryptEnabled ? CryptSettings(
+                filenameEncryption: state.cryptFilenameEncryption,
+                directoryNameEncryption: state.cryptDirectoryNames,
+                usesFilenameSalt: state.cryptUseSalt && !state.cryptSalt.isEmpty
+            ) : nil
             var drive = CloudDrive(name: volumeName, remoteName: remoteName, provider: state.provider, mountPath: mountPath)
             if let editingID {
                 drive.id = editingID
