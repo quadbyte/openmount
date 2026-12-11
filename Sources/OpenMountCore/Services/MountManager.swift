@@ -656,9 +656,14 @@ final class MountManager: ObservableObject {
             }
     }
 
+    /// Guidance shown when a mounted drive has no active RC client (for
+    /// example, an externally adopted mount without RC credentials). Shared
+    /// with MenuBarView's pre-picker guard so both paths surface one message.
+    static let refreshFoldersHint = "Eject and remount this drive in \(Brand.appName) to refresh folders."
+
     func refreshFolder(_ folder: URL, on drive: CloudDrive) async throws {
         guard let client = activeClient(for: drive.id) else {
-            throw RcloneError.unexpectedMountState("Eject and remount this drive in \(Brand.appName) to refresh folders.")
+            throw RcloneError.unexpectedMountState(Self.refreshFoldersHint)
         }
         let mountPath = drive.mountPath
         let driveName = drive.name

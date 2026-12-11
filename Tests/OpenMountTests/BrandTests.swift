@@ -50,6 +50,7 @@ struct BrandTests {
         #expect(Brand.defaultWriteBackSeconds == 5)
         #expect(Brand.defaultDrainDeadlineSeconds == 60)
         #expect(Brand.quitDrainDeadlineSeconds == 10)
+        #expect(Brand.defaultMountWaitSeconds == 180)
     }
 
     // MARK: Build-time parser contract

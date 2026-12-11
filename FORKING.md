@@ -35,7 +35,7 @@ into the bundle at build time by `scripts/brand.py`:
 | `supportDirectoryName` | `~/Library/Application Support/<name>/` (config, logs, per-drive caches, managed rclone) |
 | `logSubsystem` | os_log subsystem (Console.app), dispatch queue labels |
 | `rcloneDownloadURL` | The managed-rclone installer and version check |
-| `default*` (10 tunables) | VFS cache caps, chunk/buffer sizes, NFS soft-mount timing, write-back and drain deadlines - the performance feel |
+| `default*` / `quitDrainDeadlineSeconds` (11 tunables) | VFS cache caps, chunk/buffer sizes, NFS soft-mount timing, write-back, drain, and mount-wait deadlines - the performance feel |
 
 The stamping contract: `make app` runs `python3 scripts/brand.py stamp`
 on the built bundle's Info.plist (`CFBundleDisplayName`, `CFBundleName`,
@@ -129,7 +129,8 @@ below and "What deliberately does NOT follow Brand.swift" above.
 Not in the catalog, edited where it lives: copy the model layer owns
 (provider descriptions and field labels in `ProviderCatalog.swift`,
 engine names and explanations in `MountBackend.swift`, the cache-mode
-and file-name-encryption names in `MountConfig.swift`); error and
+and file-name-encryption names in `MountConfig.swift`, and upload-queue
+event status labels in `TransferEvent.swift`); error and
 progress text in the services and `Utilities.swift` (for example the
 `errorDescription` strings and the install steps in
 `DependencyManager.swift`); the login-item status line in

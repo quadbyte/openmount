@@ -1586,7 +1586,7 @@ struct MountManagerTests {
             try await manager.refreshFolder(URL(fileURLWithPath: drive.mountPath), on: drive)
             Issue.record("expected inactive RC error")
         } catch let error as RcloneError {
-            #expect(error.errorDescription == "Eject and remount this drive in OpenMount to refresh folders.") // ui-strings:allow - MountManager's own copy of the sentence, it does not read the catalog
+            #expect(error.errorDescription == "Eject and remount this drive in OpenMount to refresh folders.")
         }
 
         await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))

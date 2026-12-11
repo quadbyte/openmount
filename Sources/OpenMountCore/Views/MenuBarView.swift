@@ -382,7 +382,7 @@ struct DriveRow: View {
         guard mounts.canRefreshFolders(drive) else {
             mounts.reportRefreshFailure(
                 drive,
-                RcloneError.unexpectedMountState(UIStrings.refreshFoldersHint)
+                RcloneError.unexpectedMountState(MountManager.refreshFoldersHint)
             )
             return
         }

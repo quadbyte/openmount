@@ -1089,7 +1089,7 @@ struct AddConnectionViewTests {
         let fx = Fixtures()
         defer { fx.cleanup() }
         let world = makeWorld(fx)
-        let view = makeView(fx, world, state: WizardState(step: .account), finishing: "Saving the sign-in ...")
+        let view = makeView(fx, world, state: WizardState(step: .account), finishing: UIStrings.savingSignIn)
         let texts = allTexts(in: view.body)
         #expect(texts.contains(UIStrings.savingSignIn))
         #expect(ViewProbe.progressLabels(in: view.body).contains(""))
