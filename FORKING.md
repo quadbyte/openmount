@@ -28,7 +28,7 @@ into the bundle at build time by `scripts/brand.py`:
 
 | Constant | Surfaces where |
 |---|---|
-| `appName` | Menu bar, window titles, About, any user-facing text that names the product, bundle name + executable name (stamped), App Support paths in UI copy |
+| `appName` | Menu bar, window titles, About, any user-facing text that names the product in the app (the two extensions are the exception, see below), bundle name + executable name (stamped), App Support paths in UI copy |
 | `bundleIdentifier` | Info.plist CFBundleIdentifier (stamped) |
 | `tagline`, `copyright`, `license`, `repositoryURL` | Settings > About |
 | `nfsServerName` | The mount spec host (Finder's Get Info / eject dialogs) and the `/etc/hosts` alias mounts go through |
@@ -50,7 +50,9 @@ one-line `static let <name> = "<value>"` declarations, because
 `scripts/brand.py` parses them.
 
 Verified end-to-end: a two-line Brand.swift edit (name + bundle id)
-produces a fully renamed, validly signed app bundle. Renaming the same
+produces a renamed, validly signed app bundle, with one user-visible
+exception: `make app` embeds the FinderSync extension, whose menu types
+the old name (see below). Renaming the same
 two lines in a scratch checkout and running every test group fails 8
 of the 484 tests; each fails on an expectation that still spells the
 old name, so each points at what to update. They are `identityDefaults` in
@@ -72,13 +74,17 @@ itself: its expectation reads the catalog or `Brand`.
   `Packaging/fskit/Info.plist`). It is an experimental, separately
   compiled module with its own constants (`openmount.fs`, personality
   names, container UUID). If you ship it, update its constants by hand.
-- **The FinderSync extension's runtime identity** - the appex bundle ID
-  (`org.openmount.app.FinderSync` upstream) IS stamped from
-  `bundleIdentifier` by `scripts/build-findersync.sh`, but the
-  distributed-notification name the extension posts and the matching
+- **The FinderSync extension's runtime identity and its menu copy** -
+  the appex bundle ID (`org.openmount.app.FinderSync` upstream) IS
+  stamped from `bundleIdentifier` by `scripts/build-findersync.sh`, but
+  the distributed-notification name the extension posts and the matching
   observer constant in `MountManager` are literal strings; a fork that
   changes the bundle ID should update the notification name pair to
-  stay self-consistent.
+  stay self-consistent. The menu the extension adds to Finder is
+  literal too: its title and its one item type the product name
+  (`Sources/OpenMountFinderSync/FinderSyncExtension.swift`), and so do
+  the appex's names (`Packaging/findersync/Info.plist`,
+  `scripts/build-findersync.sh`, `Makefile`).
 - **`OM_CONFIG_*` environment variables and rclone's `openmount-` style
   cache-dir prefixes** - internal plumbing, invisible to users.
 
@@ -109,9 +115,11 @@ Change wording there; never type copy into a view file, because
 `scripts/check-ui-strings.py` fails the build on it. An entry is a
 `LocalizedStringKey` when SwiftUI renders it and a `String` when AppKit,
 a scene title or one of the view helpers does; the catalog's header
-states the rule. Text that names the product interpolates
-`Brand.appName` (or the other constants) - grep `Brand.` in `Sources/`
-to find every site.
+states the rule. In the app target, text that names the product
+interpolates `Brand.appName` (or the other constants) - grep `Brand.`
+in `Sources/OpenMount` and `Sources/OpenMountCore` to find every site.
+The extensions are not part of that target and do not: see the list
+below and "What deliberately does NOT follow Brand.swift" above.
 
 Not in the catalog, edited where it lives: copy the model layer owns
 (provider descriptions and field labels in `ProviderCatalog.swift`,
@@ -119,9 +127,12 @@ engine names and explanations in `MountBackend.swift`, the cache-mode
 and file-name-encryption names in `MountConfig.swift`); error and
 progress text in the services and `Utilities.swift` (for example the
 `errorDescription` strings and the install steps in
-`DependencyManager.swift`); and the login-item status line in
-`LoginItemManager.swift`. A fork that only changes the product name
-needs none of it.
+`DependencyManager.swift`); the login-item status line in
+`LoginItemManager.swift`; and the extensions, which the catalog is not
+compiled into: the FinderSync menu and appex names named above, and the
+FSKit module's constants. Of these, only the extensions type the product
+name as a literal: a fork that only changes the product name edits
+`Brand.swift` and the extensions, and none of the rest of this list.
 
 ## Adding or removing providers
 
@@ -206,12 +217,16 @@ changes in THIS repo):
 
 - `Tests/OpenMountTests/BrandTests.swift` - asserts every Brand
   constant's value and the brand.py parser contract.
-- String assertions that render Brand-interpolated copy:
-  `SettingsViewTests`, `OnboardingViewTests`,
-  `AddConnectionViewTests`, `MenuBarControllerTests`,
-  `LoginItemManagerTests`, `ConfigStoreMoreTests` (App Support dir
-  name), `MountManagerTests` (hosts alias / server name),
-  `DependencyManagerMoreTests` (download host).
+- String assertions that spell the product name as a literal, which a
+  rename fails: the eight tests described under "Verified end-to-end"
+  above.
+- String assertions that spell another Brand constant's value, which
+  the two-line rename does not exercise: `ConfigStoreMoreTests` (App
+  Support dir name) and `MountManagerTests` (hosts alias / server name).
+
+`OnboardingViewTests`, `AddConnectionViewTests` and
+`MenuBarControllerTests` are no longer listed: the experiment above fails
+none of them, so their assertions follow a rename by themselves.
 
 ## The manual checklist
 
@@ -229,6 +244,9 @@ Beyond Brand.swift and the tests, budget an hour for:
 - [ ] Your app icon and accent color (replace the iconset PNGs, see
       above; the shipped one is a community contribution).
 - [ ] The FSKit extension constants, if you ship that engine.
+- [ ] The FinderSync extension's menu copy and appex names: they do not
+      follow `Brand.swift` (see "What deliberately does NOT follow
+      Brand.swift" and "Strings" above).
 - [ ] Wording, if you want different words and not only a different
       name: `Sources/OpenMountCore/Views/UIStrings.swift` (see
       "Strings" above).
