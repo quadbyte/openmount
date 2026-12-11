@@ -549,16 +549,44 @@ struct SettingsViewTests {
         // renders the checkmark (init-injected @State initial values).
         let failed = BinariesSettingsTab(
             store: world.store, dependencies: world.dependencies,
-            rclone: world.rclone, message: "install failed somehow")
+            rclone: world.rclone, statusMessage: .error("install failed somehow"))
         let failedTexts = allTexts(in: failed.body)
         #expect(failedTexts.contains("install failed somehow"))
         #expect(ViewProbe.imageSymbols(in: failed.body).contains("xmark.circle"))
 
         let ok = BinariesSettingsTab(
             store: world.store, dependencies: world.dependencies,
-            rclone: world.rclone, message: "rclone installed.")
+            rclone: world.rclone, statusMessage: .success("rclone installed."))
         #expect(allTexts(in: ok.body).contains("rclone installed."))  // ui-strings:allow - test-supplied input, not app copy
         #expect(ViewProbe.imageSymbols(in: ok.body).contains("checkmark.circle"))
+    }
+
+    @Test func engineTabStatusMessageUsesTypedStateForNonFailErrors() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let errors: [String] = [
+            DependencyError.brewNotFound.localizedDescription,
+            DependencyError.checksumMismatch(expected: "a", actual: "b").localizedDescription,
+            DependencyError.noPkgAsset.localizedDescription,
+            DependencyError.notManagedBinary.localizedDescription,
+            URLError(.notConnectedToInternet).localizedDescription,
+        ]
+        for msg in errors {
+            let view = BinariesSettingsTab(
+                store: world.store, dependencies: world.dependencies,
+                rclone: world.rclone, statusMessage: .error(msg))
+            let symbols = ViewProbe.imageSymbols(in: view.body)
+            #expect(symbols.contains("xmark.circle"))
+            #expect(!symbols.contains("checkmark.circle"))
+        }
+
+        let ok = BinariesSettingsTab(
+            store: world.store, dependencies: world.dependencies,
+            rclone: world.rclone, statusMessage: .success("fail-safe check ok"))
+        let okSymbols = ViewProbe.imageSymbols(in: ok.body)
+        #expect(okSymbols.contains("checkmark.circle"))
+        #expect(!okSymbols.contains("xmark.circle"))
     }
 
     @Test func cacheTabMessageRenders() {

@@ -127,13 +127,29 @@ private extension Optional {
 // MARK: - Binaries
 
 struct BinariesSettingsTab: View {
+    enum StatusMessage: Equatable {
+        case success(String)
+        case error(String)
+
+        var text: String {
+            switch self {
+            case .success(let value), .error(let value): return value
+            }
+        }
+
+        var isError: Bool {
+            if case .error = self { return true }
+            return false
+        }
+    }
+
     @ObservedObject var store: ConfigStore
     @ObservedObject var dependencies: DependencyManager
     @ObservedObject var rclone: RcloneService
 
     @State private var customPath: String = ""
     @State private var working = false
-    @State private var message: String?
+    @State private var statusMessage: StatusMessage?
 
     /// Probe-harness state parameters (see AddConnectionView).
     init(
@@ -142,14 +158,14 @@ struct BinariesSettingsTab: View {
         rclone: RcloneService,
         customPath: String = "",
         working: Bool = false,
-        message: String? = nil
+        statusMessage: StatusMessage? = nil
     ) {
         self.store = store
         self.dependencies = dependencies
         self.rclone = rclone
         _customPath = State(initialValue: customPath)
         _working = State(initialValue: working)
-        _message = State(initialValue: message)
+        _statusMessage = State(initialValue: statusMessage)
     }
 
     var body: some View {
@@ -219,8 +235,8 @@ struct BinariesSettingsTab: View {
                 Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
             }
 
-            if let message {
-                Label(message, systemImage: message.contains("fail") ? "xmark.circle" : "checkmark.circle")
+            if let statusMessage {
+                Label(statusMessage.text, systemImage: statusMessage.isError ? "xmark.circle" : "checkmark.circle")
                     .font(.caption)
             }
         }
@@ -247,13 +263,13 @@ struct BinariesSettingsTab: View {
 
     private func install(with operation: @escaping () async throws -> Void) {
         working = true
-        message = nil
+        statusMessage = nil
         Task {
             do {
                 try await operation()
-                message = UIStrings.rcloneInstalledMessage
+                statusMessage = .success(UIStrings.rcloneInstalledMessage)
             } catch {
-                message = error.localizedDescription
+                statusMessage = .error(error.localizedDescription)
             }
             working = false
         }
@@ -261,13 +277,13 @@ struct BinariesSettingsTab: View {
 
     private func updateRclone() {
         working = true
-        message = nil
+        statusMessage = nil
         Task {
             do {
                 try await dependencies.updateManagedRclone()
-                message = UIStrings.rcloneUpdatedMessage
+                statusMessage = .success(UIStrings.rcloneUpdatedMessage)
             } catch {
-                message = error.localizedDescription
+                statusMessage = .error(error.localizedDescription)
             }
             working = false
         }

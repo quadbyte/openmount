@@ -48,6 +48,7 @@ protocol MountManaging: ObservableObject, AnyObject {
 
     func phase(for id: UUID) -> MountPhase
     func runtime(for id: UUID) -> DriveRuntime
+    func refreshLogTail(for id: UUID)
 
     func mount(_ drive: CloudDrive) async
     func unmount(_ drive: CloudDrive, force: Bool, drainDeadline: TimeInterval, preserveMountPoint: Bool) async

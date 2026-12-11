@@ -59,7 +59,7 @@ struct DriveStatusText: View {
                 .foregroundColor(.green)
             case .mounting:
                 if let since = runtime.mountingSince {
-                    let elapsed = Int(Date().timeIntervalSince(since))
+                    let elapsed = max(0, runtime.mountingElapsedSeconds ?? Int(Date().timeIntervalSince(since)))
                     Label(UIStrings.mountingElapsed(elapsed), systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundColor(.orange)
                 } else {

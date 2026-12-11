@@ -313,8 +313,11 @@ struct DriveRow: View {
                 Button(UIStrings.showErrorLog) { showLog = true }
             }
             if runtime.phase == .mounted || runtime.phase == .unmounting {
-                Button(UIStrings.showUploadQueue) { showQueue = true }
-                    .help(UIStrings.showUploadQueueHelp)
+                Button(UIStrings.showUploadQueue) {
+                    mounts.refreshLogTail(for: drive.id)
+                    showQueue = true
+                }
+                .help(UIStrings.showUploadQueueHelp)
             }
             if runtime.phase == .mounted {
                 Button(UIStrings.refreshFolder) {
@@ -368,7 +371,11 @@ struct DriveRow: View {
     }
 
     func makeQueueSheet() -> QueueSheet {
-        QueueSheet(drive: drive, runtime: runtime)
+        let live = mounts.runtime(for: drive.id)
+        return QueueSheet(
+            drive: drive,
+            runtime: live.phase == .unmounted ? runtime : live
+        )
     }
 
     private func chooseFolderToRefresh() {

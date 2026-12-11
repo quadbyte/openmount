@@ -52,6 +52,7 @@ final class MountManager: ObservableObject {
     private var expectedExit: Set<UUID> = []
     private var exitWatchers: [UUID: Task<Void, Never>] = [:]
     private var statsPollers: [UUID: Task<Void, Never>] = [:]
+    private var mountingTimers: [UUID: Task<Void, Never>] = [:]
     /// Drives whose user asked the upload drain to stop waiting. Consumed
     /// by the drain loop, cleared when that drain ends.
     private(set) var uploadDrainSkips: Set<UUID> = []
@@ -61,6 +62,8 @@ final class MountManager: ObservableObject {
     /// timeout-rollback path pass 2 s so the suite does not burn the
     /// full 3 minutes waiting for a deliberate hang.
     var mountWaitTimeout: TimeInterval = TimeInterval(Brand.defaultMountWaitSeconds)
+    /// Tick interval for updating mountingElapsedSeconds while mounting.
+    var mountingTickIntervalNanoseconds: UInt64 = 1_000_000_000
     /// The server name for NFS mount specs: "OpenMount" when the hosts
     /// alias is (or becomes) available, "localhost" otherwise. Resolved
     /// once per app session - the alias ensure shows at most one admin
@@ -116,18 +119,24 @@ final class MountManager: ObservableObject {
     /// like a relaunch (the persisted config, the credential store, and
     /// the log files stay - a real relaunch does not delete logs).
     func debugResetRuntimes() {
-        let ids = Set(statsPollers.keys).union(exitWatchers.keys).union(logTails.keys)
+        let ids = Set(statsPollers.keys)
+            .union(exitWatchers.keys)
+            .union(logTails.keys)
+            .union(mountingTimers.keys)
         for id in ids {
             exitWatchers[id]?.cancel()
             exitWatchers[id] = nil
             statsPollers[id]?.cancel()
             statsPollers[id] = nil
+            mountingTimers[id]?.cancel()
+            mountingTimers[id] = nil
             logTails[id]?.stop()
             logTails[id] = nil
         }
         runtimes = [:]
         processes = [:]
         rcCredentials = [:]
+        logBuffers = [:]
         expectedExit = []
     }
 
@@ -151,8 +160,16 @@ final class MountManager: ObservableObject {
             return
         }
 
-        updateRuntime(id) { $0.phase = .mounting; $0.mountingSince = Date(); $0.logTail = []; $0.lastError = nil }
+        let started = Date()
+        updateRuntime(id) {
+            $0.phase = .mounting
+            $0.mountingSince = started
+            $0.mountingElapsedSeconds = 0
+            $0.logTail = []
+            $0.lastError = nil
+        }
         logBuffers[id] = RingBuffer()
+        installMountingTimer(for: id, since: started)
 
         // Only the process spawned by THIS call may be rolled back (or its
         // half-mount force-unmounted) in the catch below. A foreign volume
@@ -217,11 +234,16 @@ final class MountManager: ObservableObject {
 
             try await rclone.waitForMount(path: drive.mountPath, process: spawn.process, logFile: logFile, timeout: mountWaitTimeout)
 
+            mountingTimers[id]?.cancel()
+            mountingTimers[id] = nil
+            let tail = currentLogTail(for: id)
             updateRuntime(id) {
                 $0.phase = .mounted
                 $0.startedAt = Date()
                 $0.mountingSince = nil
+                $0.mountingElapsedSeconds = nil
                 $0.rcPort = ports.rcPort
+                $0.logTail = tail
             }
             Log.mount.info("Mounted \(drive.name, privacy: .public) at \(drive.mountPath, privacy: .public) via \(backend.rawValue)")
             installExitWatcher(for: drive)
@@ -334,6 +356,7 @@ final class MountManager: ObservableObject {
             }
 
             cleanupAfterUnmount(drive)
+            logBuffers[id] = nil
             RCCredentialStore.remove(driveID: id, in: store.directory)
             updateRuntime(id) {
                 $0.phase = .unmounted
@@ -342,6 +365,7 @@ final class MountManager: ObservableObject {
                 $0.isExternal = false
                 $0.cacheBytes = nil
                 $0.uploadsPending = nil
+                $0.logTail = []
                 $0.lastError = nil
             }
             removeMountPointIfCustom(drive)
@@ -398,7 +422,11 @@ final class MountManager: ObservableObject {
         // A stale tap from an earlier drain must never short-circuit this
         // one; the flag is only meaningful once a drain is running.
         uploadDrainSkips.remove(id)
-        updateRuntime(id) { $0.uploadsPending = pending }
+        let initialTail = currentLogTail(for: id)
+        updateRuntime(id) {
+            $0.uploadsPending = pending
+            $0.logTail = initialTail.isEmpty ? $0.logTail : initialTail
+        }
         defer {
             updateRuntime(id) { $0.uploadsPending = nil }
             uploadDrainSkips.remove(id)
@@ -409,7 +437,11 @@ final class MountManager: ObservableObject {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard let stats = await client.stats(), let pending = stats.pendingUploads else { break }
             remaining = pending
-            updateRuntime(id) { $0.uploadsPending = remaining }
+            let tickTail = currentLogTail(for: id)
+            updateRuntime(id) {
+                $0.uploadsPending = remaining
+                $0.logTail = tickTail.isEmpty ? $0.logTail : tickTail
+            }
         }
         return remaining
     }
@@ -560,6 +592,7 @@ final class MountManager: ObservableObject {
             try? FileManager.default.removeItem(atPath: cacheDir.path)
         }
         stopWatchers(drive.id)
+        logBuffers[drive.id] = nil
         processes[drive.id] = nil
         runtimes[drive.id] = nil
         store.remove(driveID: drive.id)
@@ -598,21 +631,29 @@ final class MountManager: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self,
                       let path = notification.userInfo?["path"] as? String else { return }
-                let folder = URL(fileURLWithPath: path)
-                // Find the drive whose mount path contains this folder.
-                let drive = self.store.drives.first { drive in
-                    folder.path.hasPrefix(drive.mountPath)
-                }
-                guard let drive else { return }
-                Task {
-                    do {
-                        try await self.refreshFolder(folder, on: drive)
-                    } catch {
-                        self.reportRefreshFailure(drive, error)
-                    }
-                }
+                self.handleFinderSyncRefresh(path: path)
             }
         }
+    }
+
+    func handleFinderSyncRefresh(path: String) {
+        let folder = URL(fileURLWithPath: path)
+        guard let drive = Self.driveMatchingFolder(folder, in: store.drives) else { return }
+        Task {
+            do {
+                try await self.refreshFolder(folder, on: drive)
+            } catch {
+                self.reportRefreshFailure(drive, error)
+            }
+        }
+    }
+
+    nonisolated static func driveMatchingFolder(_ folder: URL, in drives: [CloudDrive]) -> CloudDrive? {
+        drives
+            .filter { relativeFolderPath(folder, mountPath: $0.mountPath) != nil }
+            .max { lhs, rhs in
+                mountPathComponents(lhs.mountPath).count < mountPathComponents(rhs.mountPath).count
+            }
     }
 
     func refreshFolder(_ folder: URL, on drive: CloudDrive) async throws {
@@ -709,6 +750,7 @@ final class MountManager: ObservableObject {
                         $0.isExternal = true
                         $0.startedAt = Date()
                         $0.rcPort = port
+                        $0.logTail = Self.tailLines(from: logText)
                     }
                     rcCredentials[drive.id] = creds
                     installStatsPoller(for: drive)
@@ -875,6 +917,21 @@ final class MountManager: ObservableObject {
         }
     }
 
+    /// Ticks mountingElapsedSeconds once per interval while the drive is in
+    /// .mounting so SwiftUI re-renders DriveStatusText's elapsed timer.
+    private func installMountingTimer(for id: UUID, since: Date) {
+        mountingTimers[id]?.cancel()
+        let interval = mountingTickIntervalNanoseconds
+        mountingTimers[id] = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: interval)
+                guard let self, !Task.isCancelled, self.phase(for: id) == .mounting else { break }
+                let elapsed = max(0, Int(Date().timeIntervalSince(since)))
+                self.updateRuntime(id) { $0.mountingElapsedSeconds = elapsed }
+            }
+        }
+    }
+
     /// Polls vfs/stats for cache usage while mounted. Transport failures
     /// (offline) are silently ignored.
     private func installStatsPoller(for drive: CloudDrive) {
@@ -893,9 +950,11 @@ final class MountManager: ObservableObject {
                 }
                 guard let self, self.phase(for: id) == .mounted else { return }
                 if let stats = await client.stats() {
+                    let tail = self.currentLogTail(for: id)
                     self.updateRuntime(id) {
                         $0.cacheBytes = stats.diskCache?.bytesUsed
                         $0.uploadsPending = stats.pendingUploads
+                        $0.logTail = tail.isEmpty ? $0.logTail : tail
                     }
                 }
             }
@@ -907,6 +966,8 @@ final class MountManager: ObservableObject {
         exitWatchers[id] = nil
         statsPollers[id]?.cancel()
         statsPollers[id] = nil
+        mountingTimers[id]?.cancel()
+        mountingTimers[id] = nil
         logTails[id]?.stop()
         logTails[id] = nil
         // Every teardown path (unmount, mount failure, unexpected exit,
@@ -951,10 +1012,34 @@ final class MountManager: ObservableObject {
         runtimes[id] = runtime
     }
 
+    func refreshLogTail(for id: UUID) {
+        let tail = currentLogTail(for: id)
+        guard !tail.isEmpty else { return }
+        updateRuntime(id) { $0.logTail = tail }
+    }
+
+    private func currentLogTail(for id: UUID) -> [String] {
+        if let buffer = logBuffers[id] {
+            return buffer.snapshot
+        }
+        let logFile = logsDirectory.appendingPathComponent("\(id.uuidString).log")
+        return Self.tailLines(from: RcloneService.readLogFile(logFile))
+    }
+
+    private static func tailLines(from text: String) -> [String] {
+        text.split(separator: "\n", omittingEmptySubsequences: true)
+            .suffix(400)
+            .map(String.init)
+    }
+
     private func setFailed(_ id: UUID, _ message: String) {
-        let logTail = logBuffers[id]?.snapshot ?? []
+        mountingTimers[id]?.cancel()
+        mountingTimers[id] = nil
+        let logTail = currentLogTail(for: id)
         updateRuntime(id) {
             $0.phase = .failed(message)
+            $0.mountingSince = nil
+            $0.mountingElapsedSeconds = nil
             $0.logTail = logTail.isEmpty ? $0.logTail : logTail
         }
         Log.mount.error("Drive \(id.uuidString, privacy: .public) failed: \(message, privacy: .public)")
