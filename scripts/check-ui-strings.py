@@ -503,16 +503,24 @@ def parameter_names(params):
     """The local name of each parameter in a parameter list."""
     names = []
     depth, parts, part = 0, [], ""
-    for ch in params:
+    i = 0
+    while i < len(params):
+        if params[i:i + 2] == "->":
+            part += "->"
+            i += 2
+            continue
+        ch = params[i]
         if ch in "([{<":
             depth += 1
         elif ch in ")]}>":
-            depth -= 1
+            if depth > 0:
+                depth -= 1
         if ch == "," and depth == 0:
             parts.append(part)
             part = ""
         else:
             part += ch
+        i += 1
     parts.append(part)
     for p in parts:
         m = re.match(r"\s*(?:(\w+)\s+)?(\w+)\s*:", p)
@@ -552,7 +560,7 @@ def dead_entries(types):
     others = ""
     for path in sorted((ROOT / "Sources").rglob("*.swift")):
         if path != CATALOG:
-            others += strip_comments(path.read_text())
+            others += blank_string_text(strip_comments(path.read_text())) + "\n"
     dead = []
     for name in types:
         external = len(re.findall(r"UIStrings\s*\.\s*%s\b" % re.escape(name), others))
@@ -746,6 +754,9 @@ SELF_TEST_FIXTURES = {
     static func accountRows(_ account: Int) -> LocalizedStringKey { "\(account) drives" }
     static let hidden = LocalizedStringKey("Hidden entry")
     static let slashNote = LocalizedStringKey("Folder \\(hidden) now")
+    static let literalOnly = LocalizedStringKey("Literal mention")
+    static let afterArrow = LocalizedStringKey("After arrow")
+    static func withClosure(_ fn: (Int) -> Int, _ afterArrow: Int) -> LocalizedStringKey { "\(fn(afterArrow))" }
 }
 ''',
     "Sources/OpenMountCore/Views/Probe.swift": r'''struct P: View {
@@ -756,6 +767,7 @@ SELF_TEST_FIXTURES = {
         Text(UIStrings.save)
         Text(UIStrings.accountRows(2))
         Text(UIStrings.slashNote)
+        Text(UIStrings.withClosure({ $0 }, 1))
         Text(returnedTitle())
         Text(verbatim: "Mounted")
         Text(UIStrings.quitTitle)
@@ -815,7 +827,7 @@ SELF_TEST_FIXTURES = {
 }
 ''',
     "Sources/OpenMountCore/MenuBarController.swift": r'''final class MenuBarController {
-    func show() {}
+    func show() { let _ = "UIStrings.literalOnly" }
 }
 ''',
     "Sources/OpenMountCore/Services/Brand.swift": r'''enum Brand {
@@ -833,20 +845,23 @@ SELF_TEST_FIXTURES = {
 # unbalanced parenthesis. "account" is dead as well: the parameter of
 # accountRows that shares its name is not a consumer. So is "hidden",
 # whose name appears only as literal text after an escaped backslash in
-# slashNote. The test literals are the five static re-types, "Welcome to
+# slashNote. "literalOnly" is dead too (only named inside a string literal
+# in MenuBarController.swift), and so is "afterArrow" (only used as a
+# parameter following a closure `->` type in withClosure). The test literals
+# are the five static re-types, "Welcome to
 # Example" (a key that interpolates Brand.appName, as it reads today), the
 # fragment "Example can open saved" of another such key, and not the last
 # line: the brand's own value is compared with the brand, not with
 # catalog copy.
 SELF_TEST_CASES = [
-    ([], 1, "FAIL (6 inline, 5 suspect, 3 type, 6 dead, 2 unparsed, 7 test literals)"),
+    ([], 1, "FAIL (6 inline, 5 suspect, 3 type, 8 dead, 2 unparsed, 7 test literals)"),
     (["--section", "Shared"],
      1, "FAIL (6 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 7 test literals)"),
     (["--section", "Other"],
-     1, "FAIL (6 inline, 5 suspect, 3 type, 5 dead, 1 unparsed, 7 test literals)"),
+     1, "FAIL (6 inline, 5 suspect, 3 type, 7 dead, 1 unparsed, 7 test literals)"),
     (["--section", "Missing"],
      1, "FAIL (6 inline, 5 suspect, 3 type, 0 dead, 0 unparsed, 7 test literals)"),
-    (["Tests"], 1, "FAIL (0 inline, 0 suspect, 0 type, 6 dead, 2 unparsed, 7 test literals)"),
+    (["Tests"], 1, "FAIL (0 inline, 0 suspect, 0 type, 8 dead, 2 unparsed, 7 test literals)"),
     (["Probe.swift", "--section", "Shared"],
      1, "FAIL (6 inline, 5 suspect, 3 type, 1 dead, 1 unparsed, 0 test literals)"),
 ]
@@ -863,16 +878,23 @@ SELF_TEST_CLEAN_FIXTURES = {
     // MARK: - Shared
     static let save = LocalizedStringKey("Save")
     static let eject = "Eject"
+    static let interpolated = "Interpolated"
     static func greeting(_ name: String) -> LocalizedStringKey { "Hello \(name)" }
+    static func nestedClosure(_ fn: ((Int) -> (Int, Int)), _ label: String) -> LocalizedStringKey { "\(fn(1).0) \(label)" }
 }
 ''',
     "Sources/OpenMountCore/Views/Probe.swift": r'''struct P: View {
     var body: some View {
         Text(UIStrings.save)
         Text(UIStrings.greeting(name))
+        Text(UIStrings.nestedClosure({ ($0, $0) }, name))
         NSMenuItem(UIStrings.eject)
         Text(verbatim: UIStrings.eject)
     }
+}
+''',
+    "Sources/OpenMountCore/Services/Helper.swift": r'''enum Helper {
+    static func format() -> String { "note: \(UIStrings.interpolated)" }
 }
 ''',
     "Tests/OpenMountTests/ProbeTests.swift": r'''struct T {

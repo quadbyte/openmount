@@ -131,7 +131,7 @@ paths in service code.
 No user-visible literal, system identifier, or product default is
 hardcoded where a brand constant exists: the app name, bundle
 identity, NFS server name, App Support directory, log subsystem,
-rclone download URL, and the ten performance defaults all live in
+rclone download URL, and the eleven performance defaults all live in
 `Sources/OpenMountCore/Services/Brand.swift`. See `FORKING.md` for
 the fork guide.
 

@@ -34,8 +34,8 @@ import SwiftUI
 /// those the copy itself uses. An entry that interpolates anything but
 /// a Brand constant is a function that takes the plain values and owns
 /// every word, so pluralization stays here. Each entry is one expression
-/// (no branching), which keeps the coverage of a consumer the coverage
-/// of the entry.
+/// (no multi-line branching), which keeps the coverage of a consumer
+/// the coverage of the entry.
 enum UIStrings {
     // MARK: - Shared (more than one view)
 
@@ -72,7 +72,6 @@ enum UIStrings {
     static let showUploadQueueHelp = LocalizedStringKey("Pending uploads, retries, and failures from this drive's log")
     static let stopWaitingHelp = LocalizedStringKey("Ends the upload drain at its next check; the unmount then proceeds with the pending uploads aborted")
     static let networkOfflineBanner = "Network offline - drives may be unresponsive"
-    static let refreshFoldersHint = "Eject and remount this drive in \(Brand.appName) to refresh folders."
     static let refreshFolderPanelMessage = "Choose a folder to reload its listing from the server."
     static let refreshFolderPrompt = "Refresh"
     static let aboutMenuTitle = "About \(Brand.appName)"
