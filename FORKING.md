@@ -50,9 +50,15 @@ one-line `static let <name> = "<value>"` declarations, because
 `scripts/brand.py` parses them.
 
 Verified end-to-end: a two-line Brand.swift edit (name + bundle id)
-produces a fully renamed, validly signed app bundle, and exactly the
-12 identity-lock tests fail (pointing at what to update) while all
-behavioral tests keep passing.
+produces a fully renamed, validly signed app bundle. Renaming the same
+two lines in a scratch checkout and running every test group fails 8
+of the 484 tests; each fails on an expectation that still spells the
+old name, so each points at what to update. They are `identityDefaults` in
+`BrandTests` (the brand's own values), six tests of service-layer
+text that interpolates `Brand.appName` (the dependency, login-item and
+mount-manager messages), and one settings test that asserts a
+login-item status string. Every other view test follows the rename by
+itself: its expectation reads the catalog or `Brand`.
 
 ## What deliberately does NOT follow Brand.swift
 
