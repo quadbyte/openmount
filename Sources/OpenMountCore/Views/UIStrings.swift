@@ -97,6 +97,13 @@ enum UIStrings {
     static let clearCache = "Clear"
     static let restartNote = "By default mounts keep running when OpenMount quits (like external drives). At the next launch OpenMount adopts them again."
 
+    // MARK: - Upload queue (QueueSheet, DriveRow)
+
+    static let showUploadQueue = "Show Upload Queue..."
+    static let noUploadsPending = "No uploads pending"
+    static let noQueueEvents = "No upload retries or failures in the recent log."
+    static let uploads = "Uploads"
+
     // MARK: - About
 
     static let aboutTitle = "About"

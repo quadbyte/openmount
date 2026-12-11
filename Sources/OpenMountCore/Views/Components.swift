@@ -140,6 +140,105 @@ struct LogSheet: View {
     }
 }
 
+/// The upload queue sheet (issue #10 item 2c): the drive's writeback
+/// pending count (from the RC vfs/stats poller) plus per-file retry
+/// and failure events parsed from the rclone log. rclone does not
+/// expose the per-file pending list over RC, so the log is the
+/// per-file source of truth.
+struct QueueSheet: View {
+    let drive: CloudDrive
+    let runtime: DriveRuntime
+    @Environment(\.dismiss) private var dismiss
+
+    private var events: [TransferEvent] {
+        TransferEventParser.parse(runtime.logTail)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Uploads - \(drive.name)")
+                .font(.headline)
+                .padding()
+            Divider()
+            summary
+            Divider()
+            ScrollView {
+                if events.isEmpty {
+                    Text("No upload retries or failures in the recent log.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .center)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(events) { event in
+                            QueueEventRow(event: event)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(12)
+        }
+        .frame(minWidth: 480, minHeight: 300)
+    }
+
+    /// One line: how many uploads rclone has not finished sending.
+    private var summary: some View {
+        HStack(spacing: 6) {
+            if let pending = runtime.uploadsPending, pending > 0 {
+                Text("uploading \(pending)")
+                    .font(.callout.weight(.medium))
+                    .foregroundColor(.orange)
+                Text("upload\(pending == 1 ? "" : "s") pending in the writeback queue")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } else {
+                Text("No uploads pending")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One parsed transfer event: status, file, and failure message. Its
+/// own view type keeps the sheet's ForEach content nameable so the
+/// probe harness can materialize rows (the ProviderCard pattern).
+struct QueueEventRow: View {
+    let event: TransferEvent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(event.statusLabel)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(event.kind == .failed ? .red : .orange)
+                Text(event.file)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            if !event.message.isEmpty {
+                Text(event.message)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+}
+
 /// Selectable provider card for the wizard's first step.
 struct ProviderCard: View {
     let provider: ProviderKind

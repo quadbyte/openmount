@@ -402,6 +402,63 @@ struct MenuBarViewTests {
         #expect(allTexts(in: row.makeErrorLogSheet().body).contains("rclone log - Test Drive"))
     }
 
+    @Test func driveRowMountedShowsUploadQueueItemAndSheetContent() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        var runtime = DriveRuntime()
+        runtime.uploadsPending = 2
+        runtime.logTail = [
+            "2026/12/11 07:30:00 NOTICE: a.bin: Failed to copy: err. Retrying 1/10 in 5s",
+        ]
+        let row = makeRow(
+            fx, world: world, drive: makeDrive(fx),
+            runtime: DriveRuntime(
+                phase: .mounted, uploadsPending: 2, logTail: runtime.logTail
+            )
+        )
+
+        // The context menu carries the queue item for mounted drives.
+        let queueButton = ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Upload Queue..." }
+        #expect(queueButton != nil)
+        queueButton?.tap()
+
+        // The factory renders the parsed events and the pending count.
+        // Event rows are deferred ForEach content; materialize with exact
+        // types (the ProviderCard pattern).
+        let sheet = row.makeQueueSheet()
+        let texts = allTexts(in: sheet.body)
+        #expect(texts.contains("Uploads - Test Drive"))
+        #expect(texts.contains("uploading 2"))
+        let rows = ViewProbe.forEachRows(
+            in: sheet.body, data: [TransferEvent].self, id: String.self, as: QueueEventRow.self
+        )
+        var rowTexts: [String] = []
+        for row in rows {
+            guard let rowView = row as? any View else { continue }
+            rowTexts += allTexts(in: rowView.body)
+        }
+        #expect(rowTexts.contains("Retrying 1/10 in 5s"))
+        #expect(rowTexts.contains("a.bin"))
+
+        // Unmounted rows do not offer the queue item.
+        let unmountedRow = makeRow(fx, world: world, drive: makeDrive(fx), runtime: DriveRuntime())
+        #expect(ViewProbe.buttons(in: unmountedRow.body).first { $0.labelText == "Show Upload Queue..." } == nil)
+    }
+
+    @Test func driveRowUnmountingShowsUploadQueueItem() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let row = makeRow(
+            fx, world: world, drive: makeDrive(fx),
+            runtime: DriveRuntime(phase: .unmounting, uploadsPending: 4)
+        )
+        // The drain phase is exactly when the queue view matters most.
+        #expect(ViewProbe.buttons(in: row.body).first { $0.labelText == "Show Upload Queue..." } != nil)
+        #expect(allTexts(in: row.makeQueueSheet().body).contains("uploading 4"))
+    }
+
     @Test func driveRowToggleSetDrivesTheMountFlow() async {
         let fx = Fixtures()
         defer { fx.cleanup() }

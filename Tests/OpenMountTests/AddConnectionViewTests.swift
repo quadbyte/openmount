@@ -34,6 +34,10 @@ struct AddConnectionViewTests {
         #expect(!UIStrings.connectionFailed.isEmpty)
         #expect(!UIStrings.accountMissing.isEmpty)
         #expect(UIStrings.error("disk full") == "Error: disk full")
+        #expect(!UIStrings.showUploadQueue.isEmpty)
+        #expect(!UIStrings.noUploadsPending.isEmpty)
+        #expect(!UIStrings.noQueueEvents.isEmpty)
+        #expect(!UIStrings.uploads.isEmpty)
     }
 
 
