@@ -114,10 +114,19 @@ browse a folder inside a mounted drive. It triggers rclone's
 machine appear immediately without clearing the whole VFS cache.
 
 The menu item comes from a FinderSync extension embedded in the app.
-macOS requires a one-time approval: after the first mount, open
-System Settings, Login Items & Extensions, Finder Extensions, and
-enable OpenMount. Until approved, the menu item stays hidden and
-everything else works.
+macOS requires a one-time approval, and the setting has moved around
+across macOS versions:
+
+- **macOS 13 and 14**: System Settings, Privacy & Security,
+  Extensions, Added Extensions - enable OpenMount there.
+- **macOS 15.2 or later**: System Settings, General, Login Items &
+  Extensions, File Providers - enable OpenMount there.
+- **macOS 15.0 and 15.1** shipped no settings UI for this; enable
+  the extension from the Terminal instead (one time, after the first
+  mount):
+  `pluginkit -e use -i org.openmount.app.FinderSync`
+
+Until approved, the menu item stays hidden and everything else works.
 
 ## Encryption
 

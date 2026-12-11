@@ -1,18 +1,23 @@
 # Provider Support Matrix
 
-Verified against rclone v1.68.2 (the version OpenMount manages) on
-2026-12-10. Evidence: `rclone help backends` for the authoritative
-backend list, `rclone config create <type> --non-interactive` for
-experimental verification, and `Sources/OpenMountCore/Models/
-ProviderCatalog.swift` for the wizard's actual provider list.
+Verified against the rclone v1.68.2 binary on 2026-12-10 (a
+snapshot; OpenMount installs the latest rclone at setup time, so
+backend counts drift with rclone releases). Evidence: `rclone help
+backends` for the authoritative backend list, `rclone config create
+<type> --non-interactive` for experimental verification, and
+`Sources/OpenMountCore/Models/ProviderCatalog.swift` for the
+wizard's actual provider list.
 
 ## The finding
 
-The README says "70+ cloud providers (anything rclone supports)." This
-is technically true for what rclone CAN mount (61 backend types, 37
-S3-compatible sub-providers = 82+ distinct services), but the wizard
-only offers **5 providers**. The 87 number is the engine's capability;
-5 is the user's wizard experience.
+The README claims the wizard's actual experience: **5 providers**
+covering 30+ services (the S3 provider alone covers 31
+S3-compatible services via sub-providers) plus 56 more rclone
+backends via manual rclone.conf configuration. Against `rclone help
+backends`: 61 backend types total; 5 are in the wizard; 56 are not
+(the Tier 2 tables below, which include the overlay and local
+backends). 5 + 56 = 61: the README's numbers are the engine's real
+capability, split honestly into wizard experience vs manual path.
 
 Users who want Backblaze B2, Box, pCloud, Mega, WebDAV, or any other
 non-wizard backend must manually edit OpenMount's rclone.conf (the
@@ -79,7 +84,7 @@ providers accept parameters directly).
 | swift | OpenStack Swift |
 | webdav | WebDAV |
 
-(Plus 13 more niche credential backends: filefabric, filescom,
+(Plus 11 more niche credential backends: filefabric, filescom,
 imagekit, linkbox, netstorage, quatrix, rclone, sia, tardigrade,
 ulozto, uptobox)
 
@@ -94,12 +99,9 @@ local (disk), memory (RAM).
 
 ## Recommendation
 
-Either:
-1. Fix the claim: "5 providers in the wizard covering 40+ services;
-   60+ more via manual rclone.conf configuration"
-2. Or expand the wizard: each credential backend is additive
-   (ProviderCatalog design), and the highest-impact additions would
-   be B2, WebDAV, FTP, SMB, and Box
-
-The product choice is yours. The evidence says the engine supports
-far more than the wizard exposes.
+The claim is fixed (v0.5.0, honest numbers). The remaining option is
+to expand the wizard: each credential backend is additive
+(ProviderCatalog design), and the highest-impact additions would be
+B2, WebDAV, FTP, SMB, and Box. The evidence says the engine supports
+far more than the wizard exposes; the wizard stays small on purpose
+(quality over checkbox count).

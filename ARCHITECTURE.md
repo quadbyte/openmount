@@ -152,9 +152,7 @@ a consumer. `Brand.swift` carries the identity contract.
 ```
 Sources/OpenMountCore/
   Services/
-    MountEngine.swift       ← the protocol + registry + capabilities
-    NFSEngine.swift         ← the NFS engine (default)
-    FUSEEngine.swift        ← the FUSE engine (opt-in)
+    ServiceProtocols.swift  ← the injectable protocol layer
     MountManager.swift      ← the orchestrator (engine-agnostic)
     RcloneService.swift     ← rclone command building + process lifecycle
     RCCredentialStore.swift ← RC credential persistence
@@ -164,10 +162,15 @@ Sources/OpenMountCore/
     SystemBinaries.swift    ← the injectable binary path table
     DependencyManager.swift ← rclone installation management
     LoginItemManager.swift  ← login item management
+    Brand.swift             ← the identity contract
   Models/
-    MountConfig.swift       ← CloudDrive, VFSSettings, CryptSettings, MountBackend
+    CloudDrive.swift        ← the per-drive model
+    VFSSettings.swift       ← VFS cache settings
+    MountConfig.swift       ← mount-time configuration, CryptSettings
+    MountBackend.swift      ← the engine enum (NFS default, FUSE opt-in)
     MountState.swift        ← DriveRuntime, MountPhase
     ProviderCatalog.swift   ← the provider list
+    TransferEvent.swift     ← log-parsed upload events (queue view)
   Persistence/
     ConfigStore.swift       ← config.json read/write
   Views/
@@ -175,9 +178,13 @@ Sources/OpenMountCore/
     MenuBarView.swift       ← the popover UI
     SettingsView.swift      ← the settings panel
     OnboardingView.swift    ← first-run experience
-    Components.swift        ← shared UI components
+    Components.swift        ← shared UI components (LogSheet, QueueSheet)
+    UIStrings.swift         ← the string catalog
   MenuBarController.swift   ← status item management
   Utilities.swift           ← shared utilities
+
+Sources/OpenMountFinderSync/  ← the FinderSync extension (separate appex)
+  FinderSyncExtension.swift  ← watches /Volumes, posts refresh requests
 
 Sources/OpenMountFS/        ← the FSKit extension (separate target)
   OpenMountFS.swift         ← @main entry
