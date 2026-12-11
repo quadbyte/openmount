@@ -22,7 +22,7 @@ struct BrandTests {
         #expect(Brand.bundleIdentifier == "org.openmount.app")
         #expect(Brand.license == "MIT")
         #expect(Brand.copyright == "Copyright (c) 2026 OpenMount contributors")
-        #expect(Brand.tagline.contains("rclone"))
+        #expect(Brand.tagline.contains("rclone")) // ui-strings:allow - fixture data, not app copy
         #expect(Brand.repositoryURL.hasPrefix("https://"))
     }
 

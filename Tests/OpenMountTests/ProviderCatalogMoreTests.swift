@@ -64,7 +64,7 @@ struct ProviderCatalogMoreTests {
             ProviderField(key: "host", title: "Host", placeholder: "ssh.example.com", kind: .text, isOptional: false, defaultValue: nil),
             ProviderField(key: "user", title: "User", placeholder: "username", kind: .text, isOptional: false, defaultValue: nil),
             ProviderField(key: "port", title: "Port", placeholder: "22", kind: .number, isOptional: true, defaultValue: "22"),
-            ProviderField(key: "pass", title: "Password", placeholder: "Optional when using keys or ssh-agent", kind: .secret, isOptional: true, defaultValue: nil),
+            ProviderField(key: "pass", title: "Password", placeholder: "Optional when using keys or ssh-agent", kind: .secret, isOptional: true, defaultValue: nil), // ui-strings:allow - fixture data, not app copy
             ProviderField(key: "key_file", title: "Private Key File", placeholder: "~/.ssh/id_ed25519", kind: .path, isOptional: true, defaultValue: nil),
         ])
     }

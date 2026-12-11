@@ -418,7 +418,7 @@ struct DependencyManagerMoreTests {
             "unzip": unzipScript(fx, folder: "rclone-v9.9.9-osx-arm64"),
         ])
         let target = try await manager.extractRcloneBinary(zipData: Data("x".utf8), into: destination)
-        #expect(target.path == destination.appendingPathComponent("rclone").path)
+        #expect(target.path == destination.appendingPathComponent("rclone").path) // ui-strings:allow - fixture data, not app copy
         let installed = try String(contentsOf: target, encoding: .utf8)
         #expect(installed.contains("rclone v9.9.9"))
         let attrs = try FileManager.default.attributesOfItem(atPath: target.path)

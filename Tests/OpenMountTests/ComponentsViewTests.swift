@@ -217,7 +217,7 @@ struct ComponentsViewTests {
             Text("Row Control")
         }
         let texts = allTexts(in: withFootnote.body)
-        #expect(texts.contains("Drive name"))
+        #expect(texts.contains("Drive name")) // ui-strings:allow - test-supplied input, not app copy
         #expect(texts.contains("Row Control"))
         #expect(texts.contains("Shown in Finder"))
 
@@ -225,7 +225,7 @@ struct ComponentsViewTests {
             Text("gdrive")
         }
         let bare = allTexts(in: withoutFootnote.body)
-        #expect(bare.contains("Service"))
+        #expect(bare.contains("Service")) // ui-strings:allow - test-supplied input, not app copy
         #expect(bare.contains("gdrive"))
     }
 }

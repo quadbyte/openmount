@@ -108,7 +108,7 @@ struct ParsingTests {
     }
 
     @Test func remoteNameSanitizer() {
-        #expect(RemoteNameSanitizer.sanitize("Google Drive") == "google-drive")
+        #expect(RemoteNameSanitizer.sanitize("Google Drive") == "google-drive") // ui-strings:allow - fixture data, not app copy
         #expect(RemoteNameSanitizer.sanitize("My_Remote-2") == "my_remote-2")
         #expect(RemoteNameSanitizer.sanitize("!!!") == "drive")
         #expect(RemoteNameSanitizer.sanitize("Work.Secret.2026") == "work-secret-2026")
