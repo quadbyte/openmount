@@ -45,9 +45,28 @@ the repository. `BrandTests` verifies the parser reads exactly what
 Swift sees, so the machine-readable `static let <name> = <literal>`
 format cannot silently break.
 
-**Keep the format**: string constants in `Brand.swift` must stay
-one-line `static let <name> = "<value>"` declarations, because
-`scripts/brand.py` parses them.
+**Keep the format**: string and integer constants in `Brand.swift` must
+stay one-line `static let <name> = <literal>` declarations, because
+`scripts/brand.py` parses them (Boolean capability constants are ignored
+by `brand.py` and checked directly by `BrandTests`).
+
+### Fork capability switches
+
+Under `// MARK: - Fork capabilities` in `Brand.swift`, seven plain
+constants control optional behaviors that forks may restrict or swap
+without patching shared code or adding `#if` blocks. Every consumer
+accepts an injectable parameter defaulting to `Brand.<switch>`, so the
+plain test suite covers both values:
+
+| Constant | Default | When changed |
+|---|---|---|
+| `promptsForAdministrator` | `true` | `false`: `PrivilegedRunner.run` refuses with `PrivilegedError.notAllowed` before invoking `osascript`; `ServerHostsAlias.ensure` falls back to `localhost`; `MountManager.ensureMountPoint` and `DependencyManager.installFuseT` refuse privileged actions before side effects. |
+| `offersFuseInstaller` | `true` | `false`: `DependencyManager.installFuseT` refuses with `DependencyError.installerDisabled` before network or prompt access; Onboarding hides the FUSE-T install button; Settings > Binaries hides the Homebrew hint; Settings > About shows detect-only license copy while still detecting an installed FUSE-T. |
+| `bundledRclonePath` | `"Contents/MacOS/rclone"` | Relative path inside the `.app` bundle where a bundled `rclone` binary lives when `bundlesRclone` is `true` (parsed as a string constant by `scripts/brand.py`). |
+| `bundlesRclone` | `false` | `true`: `DependencyManager` resolves `rclone` only at `Brand.bundledRclonePath` inside the app bundle (skipping custom, managed, Homebrew, and `PATH` lookups), refuses Homebrew/download installs with `DependencyError.bundledBinary`, and hides install controls and the custom path section in Onboarding and Settings. |
+| `offersFuseEngine` | `true` | `false`: hides FUSE from the wizard engine picker (`MountBackend.offeredCases`), resolves stored `.fuse` drives to NFS at mount time (`MountBackend.resolved`) and `.auto` in edit mode (`MountBackend.offered`), and hides FUSE sections and credits in Onboarding and Settings. Independent of `offersFuseInstaller`. |
+| `unmountAllOnQuitByDefault` | `false` | `true`: defaults `AppSettings.unmountAllOnQuit` to `true` on fresh installs and configs without a saved `unmountAllOnQuit` key, and updates the Settings > General footer copy while keeping the user toggle editable. |
+| `mountPointsInAppContainer` | `false` | `true`: creates `<support folder>/Volumes` (mode `0700`) on `ConfigStore` init, defaults new mount paths there, silently replaces out-of-root custom paths with the default, relocates out-of-root stored drive paths on `ConfigStore.load()` in stored order with case-insensitive deduplication, and updates the wizard footnote and edit toggle. |
 
 Verified end-to-end: a two-line Brand.swift edit (name + bundle id)
 produces a renamed, validly signed app bundle. It is not the whole
