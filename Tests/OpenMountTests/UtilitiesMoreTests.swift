@@ -211,6 +211,13 @@ struct UtilitiesMoreTests {
         #expect(PrivilegedError.failed(exitCode: 1, message: "x") != .failed(exitCode: 2, message: "x"))
     }
 
+    @Test func notAllowedErrorMessageAndEquality() {
+        #expect(PrivilegedError.notAllowed.errorDescription == "Administrator prompts are disabled in this build.")
+        #expect(PrivilegedError.notAllowed == .notAllowed)
+        #expect(PrivilegedError.notAllowed != .cancelled)
+        #expect(PrivilegedError.notAllowed != .failed(exitCode: 0, message: ""))
+    }
+
     // MARK: PrivilegedRunner
 
     /// A successful osascript run returns without throwing, and the
@@ -270,6 +277,22 @@ struct UtilitiesMoreTests {
         await #expect(throws: PrivilegedError.failed(exitCode: 3, message: "mkdir: /Volumes/X: File exists\n")) {
             try await PrivilegedRunner.run("mkdir -p /Volumes/X", osascriptPath: fake.path)
         }
+    }
+
+    @Test func privilegedRunnerRefusesWithoutLaunchingOsascriptWhenPromptsDisallowed() async throws {
+        let fake = makeFakeOsascript(exitCode: 0, stderr: "")
+        defer { try? FileManager.default.removeItem(at: fake.root) }
+
+        await #expect(throws: PrivilegedError.notAllowed) {
+            try await PrivilegedRunner.run(
+                "mkdir -p /Volumes/X",
+                osascriptPath: fake.path,
+                promptsAllowed: false
+            )
+        }
+
+        let logged = (try? String(contentsOf: fake.argsLog, encoding: .utf8)) ?? ""
+        #expect(logged.isEmpty)
     }
 
     // MARK: Shell quoting helpers

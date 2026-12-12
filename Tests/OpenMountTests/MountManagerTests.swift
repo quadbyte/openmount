@@ -1691,6 +1691,71 @@ struct MountManagerTests {
         #expect(fallback == "localhost")
     }
 
+    @Test func serverHostsAliasFallsBackToLocalhostWithoutSpyWhenPromptsDisallowed() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let empty = fx.root.appendingPathComponent("empty-hosts")
+        try "".write(to: empty, atomically: true, encoding: .utf8)
+        let marker = fx.root.appendingPathComponent("osascript-ran")
+        let spy = fx.root.appendingPathComponent("spy-osascript")
+        let script = "#!/bin/bash\ntouch \"\(marker.path)\"\nexit 0\n"
+        try script.write(to: spy, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: spy.path)
+
+        let name = await ServerHostsAlias.ensure(
+            osascriptPath: spy.path,
+            hostsPath: empty.path,
+            promptsAllowed: false
+        )
+        #expect(name == "localhost")
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    @MainActor
+    @Test func ensureMountPointThrowsNotAllowedWithoutSpyWhenPromptsDisallowed() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let marker = fx.root.appendingPathComponent("osascript-ran")
+        let (manager, _, _) = makeHarness(
+            fx,
+            extraScripts: [
+                "osascript": "#!/bin/bash\ntouch \"\(marker.path)\"\nexit 0\n",
+            ]
+        )
+        #expect(manager.promptsForAdministrator == Brand.promptsForAdministrator)
+        manager.promptsForAdministrator = false
+
+        let missing = fx.root.appendingPathComponent("missing-parent/Drive").path
+        await #expect(throws: PrivilegedError.notAllowed) {
+            try await manager.ensureMountPoint(at: missing)
+        }
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    @MainActor
+    @Test func mountSkipsOsascriptForHostsAliasWhenPromptsDisallowed() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let drive = makeDrive(fx)
+        let marker = fx.root.appendingPathComponent("osascript-ran")
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            mountPath: drive.mountPath,
+            extraScripts: [
+                "osascript": "#!/bin/bash\ntouch \"\(marker.path)\"\nexit 0\n",
+            ]
+        )
+        manager.promptsForAdministrator = false
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+
+        await manager.mount(drive)
+        #expect(manager.phase(for: drive.id) == .mounted)
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+
+        await manager.unmount(drive)
+    }
+
     // MARK: - Folder refresh
 
     @Test func relativeFolderPathComputesCleanRelativePathsAndRejectsOutsidePaths() throws {

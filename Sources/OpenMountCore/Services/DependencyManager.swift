@@ -69,6 +69,10 @@ final class DependencyManager: ObservableObject {
     /// stub transport with a URLProtocol session).
     private let session: URLSession
 
+    /// Whether privileged administrator prompts are allowed for installing
+    /// FUSE-T. Defaults to Brand.promptsForAdministrator; injectable in tests.
+    let promptsForAdministrator: Bool
+
     /// Homebrew PATH used when we invoke brew (GUI apps see a minimal PATH).
     static let homebrewPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -76,11 +80,17 @@ final class DependencyManager: ObservableObject {
     /// via Homebrew themselves.
     static let brewTapCommand = "brew install macos-fuse-t/homebrew-cask/fuse-t"
 
-    init(directory: URL? = nil, binaries: SystemBinaries = .live, session: URLSession = .shared) {
+    init(
+        directory: URL? = nil,
+        binaries: SystemBinaries = .live,
+        session: URLSession = .shared,
+        promptsForAdministrator: Bool = Brand.promptsForAdministrator
+    ) {
         let base = directory ?? ConfigStore.defaultDirectory()
         managedBinDirectory = base.appendingPathComponent("bin", isDirectory: true)
         self.binaries = binaries
         self.session = session
+        self.promptsForAdministrator = promptsForAdministrator
     }
 
     var rcloneURL: URL? {
@@ -310,6 +320,9 @@ final class DependencyManager: ObservableObject {
     // MARK: - FUSE-T installation
 
     func installFuseT() async throws {
+        guard promptsForAdministrator else {
+            throw PrivilegedError.notAllowed
+        }
         setFuseTInstalling("Finding the latest FUSE-T release ...")
         do {
             let pkgURL = try await latestFuseTPkgURL()
@@ -323,7 +336,11 @@ final class DependencyManager: ObservableObject {
             try data.write(to: temp)
 
             setFuseTInstalling("Installing FUSE-T (enter your Mac password) ...")
-            try await PrivilegedRunner.run("installer -pkg \(PrivilegedRunner.shEscaped(temp.path)) -target /", osascriptPath: binaries.osascript)
+            try await PrivilegedRunner.run(
+                "installer -pkg \(PrivilegedRunner.shEscaped(temp.path)) -target /",
+                osascriptPath: binaries.osascript,
+                promptsAllowed: promptsForAdministrator
+            )
             try? FileManager.default.removeItem(at: temp)
             await refresh()
         } catch {

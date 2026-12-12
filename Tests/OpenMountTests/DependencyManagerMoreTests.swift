@@ -601,4 +601,69 @@ struct DependencyManagerMoreTests {
         #expect(manager.rcloneState == .missing)
         #expect(manager.rcloneURL == nil)
     }
+
+    @MainActor
+    @Test func dependencyManagerDefaultsPromptsForAdministratorToBrand() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let manager = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]))
+        #expect(manager.promptsForAdministrator == Brand.promptsForAdministrator)
+    }
+
+    @MainActor
+    @Test func installFuseTRefusesBeforeDownloadWhenPromptsDisallowed() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        DisallowedInstallCountingURLProtocol.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DisallowedInstallCountingURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let marker = fx.root.appendingPathComponent("osascript-ran")
+        let manager = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([
+                "osascript": "#!/bin/bash\ntouch \"\(marker.path)\"\nexit 0\n",
+            ]),
+            session: session,
+            promptsForAdministrator: false
+        )
+        let before = manager.fuseTState
+
+        await #expect(throws: PrivilegedError.notAllowed) {
+            try await manager.installFuseT()
+        }
+        #expect(DisallowedInstallCountingURLProtocol.requestCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+        #expect(manager.fuseTState == before)
+    }
+}
+
+private final class DisallowedInstallCountingURLProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private static var count = 0
+
+    static var requestCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    static func reset() {
+        lock.lock()
+        count = 0
+        lock.unlock()
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.count += 1
+        Self.lock.unlock()
+        client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+    }
+
+    override func stopLoading() {}
 }
