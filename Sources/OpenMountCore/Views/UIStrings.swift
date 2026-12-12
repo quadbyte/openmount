@@ -305,6 +305,7 @@ enum UIStrings {
     static let viewSource = LocalizedStringKey("View source")
     static let copyright = LocalizedStringKey("Copyright")
     static let openSourceNote = LocalizedStringKey("\(Brand.appName) is open source and delegates all cloud protocols to rclone. Mounts use the rclone NFS engine by default: kext-less, unprivileged, and zero-dependency. FUSE-T or macFUSE can be used instead for local-disk semantics.")
+    static let openSourceNoteNFSOnly = LocalizedStringKey("\(Brand.appName) is open source and delegates all cloud protocols to rclone. Mounts use the rclone NFS engine by default: kext-less, unprivileged, and zero-dependency.")
     static let howMountingWorks = LocalizedStringKey("How mounting works")
     static let rcloneWebsite = LocalizedStringKey("rclone.org")
     static let fuseTCredit = LocalizedStringKey("FUSE-T")

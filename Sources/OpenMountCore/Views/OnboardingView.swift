@@ -42,8 +42,10 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     rcloneSection
-                    fuseSection
-                    macFuseSection
+                    if dependencies.offersFuseEngine {
+                        fuseSection
+                        macFuseSection
+                    }
                 }
                 .padding(20)
             }

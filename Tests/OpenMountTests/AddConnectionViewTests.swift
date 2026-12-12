@@ -263,7 +263,8 @@ struct AddConnectionViewTests {
 
     private func makeWorld(
         _ fx: Fixtures,
-        binaries: SystemBinaries? = nil
+        binaries: SystemBinaries? = nil,
+        offersFuseEngine: Bool = Brand.offersFuseEngine
     ) -> (store: ConfigStore, mounts: MountManager, rclone: RcloneService, oauth: OAuthService, dependencies: DependencyManager) {
         let table = binaries ?? fx.fakeBinaries([:])
         let store = ConfigStore(directory: fx.root)
@@ -277,7 +278,8 @@ struct AddConnectionViewTests {
         let dependencies = DependencyManager(
             directory: fx.root,
             binaries: table,
-            session: StubbedSession.make()
+            session: StubbedSession.make(),
+            offersFuseEngine: offersFuseEngine
         )
         let mounts = MountManager(store: store, rclone: rclone, dependencies: dependencies)
         return (store, mounts, rclone, OAuthService(binaries: table), dependencies)
@@ -1638,5 +1640,55 @@ struct AddConnectionViewTests {
         ))
         #expect(drive?.cryptSectionName == "google-drive_crypt")
         #expect(fx.configRequests().contains { $0.name == "google-drive_crypt" && $0.type == "crypt" })
+    }
+
+    // MARK: - FUSE engine capability
+
+    @Test func fuseEnginePickerListsAllBackendsByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        #expect(world.dependencies.offersFuseEngine == Brand.offersFuseEngine)
+
+        let view = makeView(fx, world, state: WizardState(step: .options))
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(MountBackend.auto.displayName))
+        #expect(texts.contains(MountBackend.nfs.displayName))
+        #expect(texts.contains(MountBackend.fuse.displayName))
+    }
+
+    @Test func fuseEngineOffPickerOmitsFuseAndEditLoadsAutomatic() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx, offersFuseEngine: false)
+
+        let createView = makeView(fx, world, state: WizardState(step: .options))
+        let createTexts = allTexts(in: createView.body)
+        #expect(createTexts.contains(MountBackend.auto.displayName))
+        #expect(createTexts.contains(MountBackend.nfs.displayName))
+        #expect(!createTexts.contains(MountBackend.fuse.displayName))
+
+        var drive = CloudDrive(
+            name: "Media", remoteName: "gdrive", provider: .googleDrive,
+            mountPath: "/Volumes/Media"
+        )
+        drive.backend = .fuse
+
+        let editView = makeView(fx, world, editingTarget: drive)
+        #expect(editView.stateForTesting.backend == .auto)
+        #expect(drive.backend == .fuse)
+        let editTexts = allTexts(in: editView.body)
+        #expect(editTexts.contains(MountBackend.auto.displayName))
+        #expect(editTexts.contains(MountBackend.auto.explanation))
+        #expect(!editTexts.contains(MountBackend.fuse.displayName))
+        #expect(!editTexts.contains(MountBackend.fuse.explanation))
+
+        var seededOn = WizardState()
+        AddConnectionView.seedForEditing(&seededOn, from: drive, offersFuseEngine: true)
+        #expect(seededOn.backend == .fuse)
+
+        var seededOff = WizardState()
+        AddConnectionView.seedForEditing(&seededOff, from: drive, offersFuseEngine: false)
+        #expect(seededOff.backend == .auto)
     }
 }

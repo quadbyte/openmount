@@ -30,9 +30,25 @@ enum MountBackend: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Concrete engine for a mount operation.
+    /// Backends offered in the picker for the given capability flag.
+    static func offeredCases(offersFuseEngine: Bool = Brand.offersFuseEngine) -> [MountBackend] {
+        offersFuseEngine ? allCases : [.auto, .nfs]
+    }
+
+    /// Maps a stored backend to one offered by the build:
+    /// `.fuse` becomes `.auto` when the FUSE engine is disabled.
+    func offered(offersFuseEngine: Bool = Brand.offersFuseEngine) -> MountBackend {
+        (!offersFuseEngine && self == .fuse) ? .auto : self
+    }
+
+    /// Concrete engine for a mount operation under the given capability flag.
+    func resolved(offersFuseEngine: Bool) -> ResolvedBackend {
+        (offersFuseEngine && self == .fuse) ? .fuse : .nfs
+    }
+
+    /// Concrete engine for a mount operation using the build default.
     var resolved: ResolvedBackend {
-        self == .fuse ? .fuse : .nfs
+        resolved(offersFuseEngine: Brand.offersFuseEngine)
     }
 }
 

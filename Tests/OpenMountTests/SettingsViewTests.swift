@@ -1051,6 +1051,80 @@ struct SettingsViewTests {
         #expect(buttons.contains { $0.labelText == UIStrings.download.displayString })
     }
 
+    @Test func fuseEngineOffHidesFuseRowsAndCredits() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let deps = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            offersFuseEngine: false
+        )
+
+        let binariesView = BinariesSettingsTab(store: world.store, dependencies: deps, rclone: world.rclone)
+        let binariesTexts = allTexts(in: binariesView.body)
+        #expect(binariesTexts.contains(UIStrings.rclone.displayString))
+        #expect(!binariesTexts.contains(UIStrings.fuseBackends.displayString))
+        #expect(!binariesTexts.contains(UIStrings.fuseTName))
+        #expect(!binariesTexts.contains(UIStrings.macFUSEName))
+        #expect(!binariesTexts.contains(UIStrings.fuseBackendsNote.displayString))
+        #expect(!binariesTexts.contains(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand).displayString))
+
+        let aboutView = AboutSettingsTab(offersFuseEngine: false)
+        let aboutTexts = allTexts(in: aboutView.body)
+        #expect(aboutTexts.contains(UIStrings.openSourceNoteNFSOnly.displayString))
+        #expect(aboutTexts.contains(UIStrings.rcloneWebsite.displayString))
+        #expect(!aboutTexts.contains(UIStrings.openSourceNote.displayString))
+        #expect(!aboutTexts.contains(UIStrings.fuseTCredit.displayString))
+        #expect(!aboutTexts.contains(UIStrings.fuseTGitHub.displayString))
+        #expect(!aboutTexts.contains(UIStrings.fuseTLicenseNote.displayString))
+        #expect(!aboutTexts.contains(UIStrings.fuseTDetectOnlyLicenseNote.displayString))
+
+        let settingsView = SettingsView(
+            store: world.store,
+            dependencies: deps,
+            mounts: world.mounts,
+            loginItem: makeLoginItem(),
+            rclone: world.rclone
+        )
+        let aboutTabs = ViewProbe.findAll(settingsView.body, of: AboutSettingsTab.self)
+        #expect(aboutTabs.count == 1)
+        #expect(aboutTabs.first?.offersFuseEngine == false)
+        if let forwarded = aboutTabs.first {
+            let forwardedTexts = allTexts(in: forwarded.body)
+            #expect(forwardedTexts.contains(UIStrings.openSourceNoteNFSOnly.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.openSourceNote.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.fuseTCredit.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.fuseTGitHub.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.fuseTLicenseNote.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.fuseTDetectOnlyLicenseNote.displayString))
+        }
+    }
+
+    @Test func fuseEngineOnShowsFuseRowsAndCreditsByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+
+        let binariesView = BinariesSettingsTab(
+            store: world.store,
+            dependencies: world.dependencies,
+            rclone: world.rclone
+        )
+        let binariesTexts = allTexts(in: binariesView.body)
+        #expect(binariesTexts.contains(UIStrings.fuseBackends.displayString))
+        #expect(binariesTexts.contains(UIStrings.fuseTName))
+        #expect(binariesTexts.contains(UIStrings.macFUSEName))
+
+        let aboutView = AboutSettingsTab()
+        let aboutTexts = allTexts(in: aboutView.body)
+        #expect(aboutTexts.contains(UIStrings.openSourceNote.displayString))
+        #expect(aboutTexts.contains(UIStrings.fuseTCredit.displayString))
+        #expect(aboutTexts.contains(UIStrings.fuseTGitHub.displayString))
+        #expect(aboutTexts.contains(UIStrings.fuseTLicenseNote.displayString))
+        #expect(!aboutTexts.contains(UIStrings.openSourceNoteNFSOnly.displayString))
+    }
+
     // MARK: - Field binding helper
 
     private func findTextFieldBinding(in view: Any, placeholder: String) -> Binding<String>? {

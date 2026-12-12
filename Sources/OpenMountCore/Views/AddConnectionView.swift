@@ -266,7 +266,7 @@ struct AddConnectionView: View {
         // the body broke the appearance-modifier discovery the tests use).
         if let editingTarget, state.editSeedDriveID == nil {
             var seeded = state
-            Self.seedForEditing(&seeded, from: editingTarget)
+            Self.seedForEditing(&seeded, from: editingTarget, offersFuseEngine: dependencies.offersFuseEngine)
             _state = State(initialValue: seeded)
         }
     }
@@ -656,7 +656,7 @@ struct AddConnectionView: View {
 
     /// Edit mode: pre-fills a wizard state from the drive being edited
     /// (pure; the init applies it, tests verify it directly).
-    static func seedForEditing(_ state: inout WizardState, from drive: CloudDrive) {
+    static func seedForEditing(_ state: inout WizardState, from drive: CloudDrive, offersFuseEngine: Bool = Brand.offersFuseEngine) {
         state.editSeedDriveID = drive.id
         state.provider = drive.provider
         state.volumeName = drive.name
@@ -665,7 +665,7 @@ struct AddConnectionView: View {
         state.customMountPath = drive.mountPath
         state.readOnly = drive.readOnly
         state.mountAtLogin = drive.mountAtLogin
-        state.backend = drive.backend
+        state.backend = drive.backend.offered(offersFuseEngine: offersFuseEngine)
         state.vfs = drive.vfs
         state.cryptEnabled = drive.crypt != nil
         if let crypt = drive.crypt {
@@ -848,7 +848,7 @@ struct AddConnectionView: View {
                 }
                 LabeledRow(UIStrings.mountEngine, footnote: state.backend.explanation) {
                     Picker("", selection: $state.backend) {
-                        ForEach(MountBackend.allCases) { backend in
+                        ForEach(MountBackend.offeredCases(offersFuseEngine: dependencies.offersFuseEngine)) { backend in
                             PickerOption(title: backend.displayName, value: backend)
                         }
                     }

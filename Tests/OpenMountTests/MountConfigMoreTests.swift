@@ -35,6 +35,31 @@ struct MountConfigMoreTests {
         #expect(try JSONDecoder().decode(ResolvedBackend.self, from: encoded) == .fuse)
     }
 
+    @Test func fuseEngineOfferedCasesFollowCapabilityFlag() {
+        #expect(MountBackend.offeredCases() == MountBackend.allCases)
+        #expect(MountBackend.offeredCases(offersFuseEngine: true).map(\.rawValue) == ["auto", "nfs", "fuse"])
+        #expect(MountBackend.offeredCases(offersFuseEngine: false).map(\.rawValue) == ["auto", "nfs"])
+    }
+
+    @Test(arguments: [
+        (MountBackend.auto, MountBackend.auto, MountBackend.auto, ResolvedBackend.nfs, ResolvedBackend.nfs),
+        (MountBackend.nfs, MountBackend.nfs, MountBackend.nfs, ResolvedBackend.nfs, ResolvedBackend.nfs),
+        (MountBackend.fuse, MountBackend.fuse, MountBackend.auto, ResolvedBackend.fuse, ResolvedBackend.nfs),
+    ])
+    func fuseEngineNormalizationAndResolution(
+        backend: MountBackend,
+        offeredOn: MountBackend,
+        offeredOff: MountBackend,
+        resolvedOn: ResolvedBackend,
+        resolvedOff: ResolvedBackend
+    ) {
+        #expect(backend.offered() == offeredOn)
+        #expect(backend.offered(offersFuseEngine: true) == offeredOn)
+        #expect(backend.offered(offersFuseEngine: false) == offeredOff)
+        #expect(backend.resolved(offersFuseEngine: true) == resolvedOn)
+        #expect(backend.resolved(offersFuseEngine: false) == resolvedOff)
+    }
+
     // MARK: VFSMode
 
     @Test(arguments: [
