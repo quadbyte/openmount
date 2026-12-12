@@ -257,4 +257,41 @@ struct OnboardingViewTests {
         let labels = ViewProbe.buttons(in: makeView(dependencies, fx).body).compactMap(\.labelText)
         #expect(labels.contains(UIStrings.installFuseT.displayString))
     }
+
+    @Test func bundledRcloneHidesInstallButtons() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let dependencies = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            bundleURL: fx.root,
+            bundlesRclone: true
+        )
+        await dependencies.refresh()
+        let view = makeView(dependencies, fx)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.rcloneBundledMissing.displayString))
+        #expect(!texts.contains(UIStrings.rcloneIntroduction.displayString))
+        let labels = ViewProbe.buttons(in: view.body).compactMap(\.labelText)
+        #expect(!labels.contains(UIStrings.installWithHomebrew.displayString))
+        #expect(!labels.contains(UIStrings.downloadWithoutHomebrew.displayString))
+
+        let busy = makeView(dependencies, fx, rcloneWorking: true)
+        #expect(!allTexts(in: busy.body).contains(UIStrings.working.displayString))
+    }
+
+    @Test func bundledRcloneOffShowsInstallButtons() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let dependencies = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]))
+        #expect(dependencies.bundlesRclone == Brand.bundlesRclone)
+        await dependencies.refresh()
+        let view = makeView(dependencies, fx)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.rcloneIntroduction.displayString))
+        #expect(!texts.contains(UIStrings.rcloneBundledMissing.displayString))
+        let labels = ViewProbe.buttons(in: view.body).compactMap(\.labelText)
+        #expect(labels.contains(UIStrings.installWithHomebrew.displayString))
+        #expect(labels.contains(UIStrings.downloadWithoutHomebrew.displayString))
+    }
 }
