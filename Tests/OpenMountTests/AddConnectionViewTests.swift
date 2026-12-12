@@ -1794,4 +1794,47 @@ struct AddConnectionViewTests {
                 == world.store.defaultMountPath(forVolumeName: "Docs")
         )
     }
+
+    @Test func seedForEditingHonorsDefaultMountRootForSystemAndContainerRoots() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+
+        func seededToggle(mountPath: String, defaultMountRoot: String? = nil) -> Bool {
+            let drive = CloudDrive(
+                name: "Media", remoteName: "gdrive", provider: .googleDrive,
+                mountPath: mountPath
+            )
+            var state = WizardState()
+            if let defaultMountRoot {
+                AddConnectionView.seedForEditing(&state, from: drive, defaultMountRoot: defaultMountRoot)
+            } else {
+                AddConnectionView.seedForEditing(&state, from: drive)
+            }
+            return state.useCustomMountPath
+        }
+
+        // Default system /Volumes root (exercises default-arg thunk).
+        #expect(seededToggle(mountPath: "/Volumes/Media") == false)
+        #expect(seededToggle(mountPath: "/Volumes2/Media") == true)
+        #expect(seededToggle(mountPath: "/Volumes") == true)
+        #expect(seededToggle(mountPath: "/tmp/outside/Media") == true)
+
+        // Container Volumes root.
+        let containerRoot = fx.root.appendingPathComponent("Volumes").path
+        #expect(seededToggle(mountPath: "\(containerRoot)/Media", defaultMountRoot: containerRoot) == false)
+        #expect(seededToggle(mountPath: "\(containerRoot)/Sub/Media", defaultMountRoot: containerRoot) == false)
+        #expect(seededToggle(mountPath: "/Volumes/Media", defaultMountRoot: containerRoot) == true)
+        #expect(seededToggle(mountPath: "\(containerRoot)2/Media", defaultMountRoot: containerRoot) == true)
+        #expect(seededToggle(mountPath: containerRoot, defaultMountRoot: containerRoot) == true)
+        #expect(seededToggle(mountPath: "\(containerRoot)/../Escape", defaultMountRoot: containerRoot) == true)
+
+        // AddConnectionView.init forwards store.defaultMountRoot in edit mode.
+        let world = makeWorld(fx, mountPointsInAppContainer: true)
+        let containerDrive = CloudDrive(
+            name: "Media", remoteName: "gdrive", provider: .googleDrive,
+            mountPath: world.store.defaultMountPath(forVolumeName: "Media")
+        )
+        let editView = makeView(fx, world, editingTarget: containerDrive)
+        #expect(editView.stateForTesting.useCustomMountPath == false)
+    }
 }

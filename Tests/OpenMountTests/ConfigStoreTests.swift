@@ -459,4 +459,111 @@ final class ConfigStoreTests {
             #expect(store.resolvedMountPath(volumeName: "Media", custom: candidate) == expectedDefault)
         }
     }
+
+    @Test func containerStoreCreatesSupportVolumesDirectoryAndFreeStoreCreatesNothing() throws {
+        let freeDir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: freeDir) }
+        let freeSubdir = freeDir.appendingPathComponent("nested-free", isDirectory: true)
+
+        let containerDir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: containerDir) }
+        let containerSubdir = containerDir.appendingPathComponent("nested-container", isDirectory: true)
+
+        _ = ConfigStore(directory: freeSubdir)
+        _ = ConfigStore(directory: freeDir, mountPointsInAppContainer: false)
+        let fm = FileManager.default
+        #expect(!fm.fileExists(atPath: freeSubdir.appendingPathComponent("Volumes").path))
+        #expect(!fm.fileExists(atPath: freeDir.appendingPathComponent("Volumes").path))
+        #expect(!fm.fileExists(atPath: freeDir.appendingPathComponent("config.json").path))
+
+        let containerStore = ConfigStore(directory: containerSubdir, mountPointsInAppContainer: true)
+        var isDir: ObjCBool = false
+        #expect(fm.fileExists(atPath: containerStore.defaultMountRoot, isDirectory: &isDir))
+        #expect(isDir.boolValue)
+        let attrs = try fm.attributesOfItem(atPath: containerStore.defaultMountRoot)
+        let perms = (attrs[.posixPermissions] as? NSNumber)?.intValue
+        #expect(perms == 0o700)
+        #expect(!fm.fileExists(atPath: containerSubdir.appendingPathComponent("config.json").path))
+
+        // MountManager.ensureMountPoint creates only the leaf directory (withIntermediateDirectories: false).
+        let leafPath = containerStore.defaultMountPath(forVolumeName: "Leaf")
+        try fm.createDirectory(atPath: leafPath, withIntermediateDirectories: false)
+        var leafIsDir: ObjCBool = false
+        #expect(fm.fileExists(atPath: leafPath, isDirectory: &leafIsDir))
+        #expect(leafIsDir.boolValue)
+    }
+
+    @Test func loadDeduplicatesTwoOutsideDrivesWithSameLeafNameInStoredOrder() {
+        let dir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let driveA = CloudDrive(
+            name: "Backup", remoteName: "gdrive", provider: .googleDrive,
+            mountPath: "/Volumes/Backup"
+        )
+        let driveB = CloudDrive(
+            name: "Other", remoteName: "s3", provider: .s3,
+            mountPath: "/Users/a/Other/Backup"
+        )
+        let writer = ConfigStore(directory: dir)
+        writer.upsert(driveA)
+        writer.upsert(driveB)
+
+        let freeStore = ConfigStore(directory: dir)
+        freeStore.load()
+        #expect(freeStore.drives.map(\.mountPath) == ["/Volumes/Backup", "/Users/a/Other/Backup"])
+
+        let restricted = ConfigStore(directory: dir, mountPointsInAppContainer: true)
+        restricted.load()
+        let root = restricted.defaultMountRoot
+        #expect(restricted.drives.map(\.mountPath) == ["\(root)/Backup", "\(root)/Backup 2"])
+        for drive in restricted.drives {
+            #expect(restricted.conflictingDrive(mountPath: drive.mountPath, excluding: drive.id) == nil)
+        }
+    }
+
+    @Test func loadRelocatesOutsidePathsRespectingExistingInsideDrivesCaseAndFallbacks() {
+        let dir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let containerRoot = dir.appendingPathComponent("Volumes").path
+
+        let seeded: [CloudDrive] = [
+            CloudDrive(name: "Backup", remoteName: "r1", provider: .googleDrive, mountPath: "/Volumes/Backup"),
+            CloudDrive(name: "ExistingBackup", remoteName: "r2", provider: .googleDrive, mountPath: "\(containerRoot)/Backup"),
+            CloudDrive(name: "OtherBackup", remoteName: "r3", provider: .s3, mountPath: "/Users/a/Other/backup"),
+            CloudDrive(name: "Nested", remoteName: "r4", provider: .sftp, mountPath: "\(containerRoot)/Sub/Nested"),
+            CloudDrive(name: "Archive", remoteName: "r5", provider: .dropbox, mountPath: "/"),
+            CloudDrive(name: "Notes", remoteName: "r6", provider: .oneDrive, mountPath: "   "),
+        ]
+        let writer = ConfigStore(directory: dir)
+        for drive in seeded {
+            writer.upsert(drive)
+        }
+
+        let freeStore = ConfigStore(directory: dir)
+        freeStore.load()
+        #expect(freeStore.drives.map(\.mountPath) == seeded.map(\.mountPath))
+
+        let restricted = ConfigStore(directory: dir, mountPointsInAppContainer: true)
+        restricted.load()
+        let expected = [
+            "\(containerRoot)/Backup 2",
+            "\(containerRoot)/Backup",
+            "\(containerRoot)/backup 3",
+            "\(containerRoot)/Sub/Nested",
+            "\(containerRoot)/Archive",
+            "\(containerRoot)/Notes",
+        ]
+        #expect(restricted.drives.map(\.mountPath) == expected)
+        for drive in restricted.drives {
+            #expect(restricted.conflictingDrive(mountPath: drive.mountPath, excluding: drive.id) == nil)
+        }
+        #expect(restricted.uniqueVolumeName(base: "Backup") == "Backup 2")
+
+        // Next save persists the relocated paths.
+        restricted.upsert(restricted.drives[0])
+        let reloaded = ConfigStore(directory: dir, mountPointsInAppContainer: true)
+        reloaded.load()
+        #expect(reloaded.drives.map(\.mountPath) == expected)
+    }
 }

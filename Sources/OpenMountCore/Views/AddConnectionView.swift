@@ -266,7 +266,7 @@ struct AddConnectionView: View {
         // the body broke the appearance-modifier discovery the tests use).
         if let editingTarget, state.editSeedDriveID == nil {
             var seeded = state
-            Self.seedForEditing(&seeded, from: editingTarget, offersFuseEngine: dependencies.offersFuseEngine)
+            Self.seedForEditing(&seeded, from: editingTarget, offersFuseEngine: dependencies.offersFuseEngine, defaultMountRoot: store.defaultMountRoot)
             _state = State(initialValue: seeded)
         }
     }
@@ -656,12 +656,12 @@ struct AddConnectionView: View {
 
     /// Edit mode: pre-fills a wizard state from the drive being edited
     /// (pure; the init applies it, tests verify it directly).
-    static func seedForEditing(_ state: inout WizardState, from drive: CloudDrive, offersFuseEngine: Bool = Brand.offersFuseEngine) {
+    static func seedForEditing(_ state: inout WizardState, from drive: CloudDrive, offersFuseEngine: Bool = Brand.offersFuseEngine, defaultMountRoot: String = ConfigStore.systemVolumesFolder) {
         state.editSeedDriveID = drive.id
         state.provider = drive.provider
         state.volumeName = drive.name
         state.remotePath = drive.remotePath ?? ""
-        state.useCustomMountPath = !drive.mountPath.hasPrefix("/Volumes/")
+        state.useCustomMountPath = !ConfigStore.isPath(drive.mountPath, insideRoot: defaultMountRoot)
         state.customMountPath = drive.mountPath
         state.readOnly = drive.readOnly
         state.mountAtLogin = drive.mountAtLogin

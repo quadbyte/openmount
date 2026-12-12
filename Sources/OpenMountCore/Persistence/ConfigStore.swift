@@ -98,6 +98,11 @@ final class ConfigStore: ObservableObject {
         self.unmountAllOnQuitByDefault = unmountAllOnQuitByDefault
         self.mountPointsInAppContainer = mountPointsInAppContainer
         _settings = Published(initialValue: AppSettings(unmountAllOnQuit: unmountAllOnQuitByDefault))
+        if mountPointsInAppContainer {
+            let volumesURL = self.directory.appendingPathComponent("Volumes", isDirectory: true)
+            try? FileManager.default.createDirectory(at: volumesURL, withIntermediateDirectories: true)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: volumesURL.path)
+        }
     }
 
     // MARK: - Load / persist
@@ -122,7 +127,7 @@ final class ConfigStore: ObservableObject {
                 // newer data matters.
                 Log.config.error("config.json was written by a newer \(Brand.appName) (version \(decoded.version)); unknown fields are ignored and would be dropped on save.")
             }
-            drives = decoded.drives
+            drives = mountPointsInAppContainer ? relocateStoredDrives(decoded.drives) : decoded.drives
             settings = decoded.settings
         } catch {
             loadFailed = true
@@ -240,12 +245,16 @@ final class ConfigStore: ObservableObject {
         URL(fileURLWithPath: defaultMountRoot).appendingPathComponent(volumeName).path
     }
 
-    func isInsideDefaultMountRoot(_ path: String) -> Bool {
+    static func isPath(_ path: String, insideRoot root: String) -> Bool {
         let trimmed = path.trimmingCharacters(in: .whitespaces)
         guard trimmed.hasPrefix("/") else { return false }
-        let candidate = Self.canonicalizePath(trimmed)
-        let root = Self.canonicalizePath(defaultMountRoot)
-        return candidate.hasPrefix(root + "/")
+        let candidate = canonicalizePath(trimmed)
+        let canonicalRoot = canonicalizePath(root)
+        return candidate.hasPrefix(canonicalRoot + "/")
+    }
+
+    func isInsideDefaultMountRoot(_ path: String) -> Bool {
+        Self.isPath(path, insideRoot: defaultMountRoot)
     }
 
     func resolvedMountPath(volumeName: String, custom: String?) -> String {
@@ -257,6 +266,35 @@ final class ConfigStore: ObservableObject {
             return defaultMountPath(forVolumeName: volumeName)
         }
         return trimmed
+    }
+
+    private func relocateStoredDrives(_ loaded: [CloudDrive]) -> [CloudDrive] {
+        var taken = Set(
+            loaded
+                .filter { isInsideDefaultMountRoot($0.mountPath) }
+                .map { Self.canonicalizePath($0.mountPath) }
+        )
+        return loaded.map { drive in
+            guard !isInsideDefaultMountRoot(drive.mountPath) else { return drive }
+            let base = Self.relocatedLeafName(for: drive)
+            var candidatePath = defaultMountPath(forVolumeName: base)
+            var counter = 2
+            while taken.contains(Self.canonicalizePath(candidatePath)) {
+                candidatePath = defaultMountPath(forVolumeName: "\(base) \(counter)")
+                counter += 1
+            }
+            taken.insert(Self.canonicalizePath(candidatePath))
+            var relocated = drive
+            relocated.mountPath = candidatePath
+            return relocated
+        }
+    }
+
+    private static func relocatedLeafName(for drive: CloudDrive) -> String {
+        let trimmed = drive.mountPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawLeaf = trimmed.isEmpty ? "" : URL(fileURLWithPath: trimmed).standardizedFileURL.lastPathComponent
+        let candidate = (rawLeaf.isEmpty || rawLeaf == "/") ? drive.name : rawLeaf
+        return VolumeNameSanitizer.sanitize(candidate)
     }
 
     private static func canonicalizePath(_ path: String) -> String {
