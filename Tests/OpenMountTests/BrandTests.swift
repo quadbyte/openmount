@@ -76,6 +76,10 @@ struct BrandTests {
         #expect(Brand.unmountAllOnQuitByDefault == false)
     }
 
+    @Test func freeBuildMountsUnderSystemVolumesByDefault() {
+        #expect(Brand.mountPointsInAppContainer == false)
+    }
+
     // MARK: Build-time parser contract
 
     /// scripts/brand.py reads Brand.swift at build time to stamp the
@@ -159,9 +163,10 @@ struct BrandTests {
             ("bundlesRclone", Brand.bundlesRclone),
             ("offersFuseEngine", Brand.offersFuseEngine),
             ("unmountAllOnQuitByDefault", Brand.unmountAllOnQuitByDefault),
+            ("mountPointsInAppContainer", Brand.mountPointsInAppContainer),
         ]
         let expectedDeclaredKeys = (expectedKeys + boolConstants.map(\.name)).sorted()
-        #expect(expectedDeclaredKeys.count == 27)
+        #expect(expectedDeclaredKeys.count == 28)
 
         // Verify every `static let` declared in Brand.swift is covered above.
         let brandSource = try String(contentsOf: brandFile, encoding: .utf8)

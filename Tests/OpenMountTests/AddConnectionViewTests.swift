@@ -264,10 +264,11 @@ struct AddConnectionViewTests {
     private func makeWorld(
         _ fx: Fixtures,
         binaries: SystemBinaries? = nil,
-        offersFuseEngine: Bool = Brand.offersFuseEngine
+        offersFuseEngine: Bool = Brand.offersFuseEngine,
+        mountPointsInAppContainer: Bool = Brand.mountPointsInAppContainer
     ) -> (store: ConfigStore, mounts: MountManager, rclone: RcloneService, oauth: OAuthService, dependencies: DependencyManager) {
         let table = binaries ?? fx.fakeBinaries([:])
-        let store = ConfigStore(directory: fx.root)
+        let store = ConfigStore(directory: fx.root, mountPointsInAppContainer: mountPointsInAppContainer)
         let rclone = RcloneService(
             configURL: fx.root.appendingPathComponent("rclone.conf"),
             binaries: table,
@@ -1690,5 +1691,107 @@ struct AddConnectionViewTests {
         var seededOff = WizardState()
         AddConnectionView.seedForEditing(&seededOff, from: drive, offersFuseEngine: false)
         #expect(seededOff.backend == .auto)
+    }
+
+    // MARK: - Mount root capability
+
+    @Test func optionsStepUsesSystemVolumesPreviewAndFootnoteByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let view = makeView(fx, world, state: WizardState(step: .options, volumeName: "Media"))
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.mountPathFootnote("/Volumes/Media")))
+        #expect(texts.contains(UIStrings.customMountPathFootnote))
+        #expect(!texts.contains(UIStrings.customMountPathContainerFootnote))
+    }
+
+    @Test func optionsStepUsesContainerMountPreviewAndContainerFootnoteWhenRestricted() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx, mountPointsInAppContainer: true)
+        let expectedDefault = world.store.defaultMountPath(forVolumeName: "Media")
+
+        let defaultView = makeView(fx, world, state: WizardState(step: .options, volumeName: "Media"))
+        let defaultTexts = allTexts(in: defaultView.body)
+        #expect(defaultTexts.contains(UIStrings.mountPathFootnote(expectedDefault)))
+        #expect(defaultTexts.contains(UIStrings.customMountPathContainerFootnote))
+        #expect(!defaultTexts.contains(UIStrings.customMountPathFootnote))
+
+        let outsideView = makeView(fx, world, state: WizardState(
+            step: .options,
+            volumeName: "Media",
+            useCustomMountPath: true,
+            customMountPath: "/tmp/outside/Media"
+        ))
+        #expect(allTexts(in: outsideView.body).contains(UIStrings.mountPathFootnote(expectedDefault)))
+
+        let insideCustom = "\(world.store.defaultMountRoot)/CustomMedia"
+        let insideView = makeView(fx, world, state: WizardState(
+            step: .options,
+            volumeName: "Media",
+            useCustomMountPath: true,
+            customMountPath: insideCustom
+        ))
+        #expect(allTexts(in: insideView.body).contains(UIStrings.mountPathFootnote(insideCustom)))
+    }
+
+    @Test func saveUsesContainerMountRootAndReplacesOutsideCustomPath() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(
+            fx,
+            binaries: fx.fakeBinaries(["rclone": "#!/bin/bash\necho \"$@\" >> \"\(fx.root.path)/rclone-calls.log\"\nexit 0"]),
+            mountPointsInAppContainer: true
+        )
+        await wireRclone(world, fx)
+
+        // 1. Custom path outside the container root is replaced silently with the default path.
+        let outsideView = makeView(fx, world, state: WizardState(
+            step: .review,
+            provider: .sftp,
+            volumeName: "Media",
+            useCustomMountPath: true,
+            customMountPath: "/tmp/outside/Drive",
+            credentials: ["host": "box.local", "user": "ops"],
+            mountNow: false
+        ))
+        probeButtons(in: outsideView.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
+        await waitFor { world.store.drives.count == 1 }
+        #expect(
+            world.store.drives.first { $0.name == "Media" }?.mountPath
+                == world.store.defaultMountPath(forVolumeName: "Media")
+        )
+
+        // 2. Custom path inside the container root is preserved.
+        let pinnedPath = "\(world.store.defaultMountRoot)/Pinned"
+        let insideView = makeView(fx, world, state: WizardState(
+            step: .review,
+            provider: .sftp,
+            volumeName: "Pinned",
+            useCustomMountPath: true,
+            customMountPath: pinnedPath,
+            credentials: ["host": "box.local", "user": "ops"],
+            mountNow: false
+        ))
+        probeButtons(in: insideView.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
+        await waitFor { world.store.drives.count == 2 }
+        #expect(world.store.drives.first { $0.name == "Pinned" }?.mountPath == pinnedPath)
+
+        // 3. Default (no custom path) uses the container root.
+        let defaultView = makeView(fx, world, state: WizardState(
+            step: .review,
+            provider: .sftp,
+            volumeName: "Docs",
+            useCustomMountPath: false,
+            credentials: ["host": "box.local", "user": "ops"],
+            mountNow: false
+        ))
+        probeButtons(in: defaultView.body).first { $0.labelText == UIStrings.addDrive.displayString }?.tap()
+        await waitFor { world.store.drives.count == 3 }
+        #expect(
+            world.store.drives.first { $0.name == "Docs" }?.mountPath
+                == world.store.defaultMountPath(forVolumeName: "Docs")
+        )
     }
 }
