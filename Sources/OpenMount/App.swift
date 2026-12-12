@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
     let mounts: MountManager
     let loginItem: LoginItemManager
     let network: NetworkMonitor
+    let appUpdate: AppUpdateMonitor
 
     private var cancellables: [AnyCancellable] = []
 
@@ -34,11 +35,17 @@ final class AppModel: ObservableObject {
         mounts = MountManager(store: store, rclone: rclone, dependencies: dependencies)
         loginItem = LoginItemManager()
         network = NetworkMonitor()
+        appUpdate = AppUpdateMonitor(
+            initial: AppBundleSnapshot.fromBundle(.main),
+            relauncher: { try AppUpdateMonitor.launchAfterExit(bundleURL: $0) },
+            terminator: { NSApp.terminate(nil) }
+        )
 
         network.onNetworkChange = { [weak mounts] online in
             mounts?.handleNetworkChange(online: online)
         }
-        network.onWake = { [weak mounts] in
+        network.onWake = { [weak mounts, weak appUpdate] in
+            appUpdate?.checkForReplacedBundle()
             Task { await mounts?.handleWake() }
         }
 
@@ -173,11 +180,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             mounts: model.mounts,
             dependencies: model.dependencies,
             oauth: model.oauth,
+            appUpdate: model.appUpdate,
             onEditDrive: { drive in model.editingDrive = drive },
             onNewConnection: { model.editingDrive = nil }
         ))
-        model.menuBarController = MenuBarController(mounts: model.mounts, popoverContent: host)
-        Task { await model.startup() }
+        model.menuBarController = MenuBarController(
+            mounts: model.mounts,
+            popoverContent: host,
+            onPopoverWillOpen: { model.appUpdate.checkForReplacedBundle() }
+        )
+        Task {
+            if Bundle.main.bundleURL.pathExtension == "app" {
+                await AppInstanceHandoff.terminateOtherInstances(
+                    siblings: NSRunningApplication.runningApplications(withBundleIdentifier: Brand.bundleIdentifier),
+                    currentPID: ProcessInfo.processInfo.processIdentifier
+                )
+            }
+            await model.startup()
+        }
     }
 
     /// Titles of the app's SwiftUI utility scenes.
@@ -195,8 +215,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        let model = AppModel.shared
+        model.appUpdate.checkForReplacedBundle()
+        if model.appUpdate.installedUpdateVersion != nil {
+            model.appUpdate.restartToApplyUpdate()
+            return false
+        }
+        return true
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let model = AppModel.shared
+        if model.appUpdate.isRestartingForUpdate { return .terminateNow }
         guard model.store.settings.unmountAllOnQuit else { return .terminateNow }
         let anyActive = model.store.drives.contains {
             model.mounts.phase(for: $0.id) == .mounted

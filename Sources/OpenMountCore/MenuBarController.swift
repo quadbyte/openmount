@@ -11,6 +11,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
     private let mounts: MountManager
+    private let onPopoverWillOpen: (() -> Void)?
     private var cancellable: AnyCancellable?
 
     /// The status bar button, exposed read-only so the probe harness can
@@ -20,8 +21,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
 
-    init(mounts: MountManager, popoverContent: NSViewController) {
+    init(mounts: MountManager, popoverContent: NSViewController, onPopoverWillOpen: (() -> Void)? = nil) {
         self.mounts = mounts
+        self.onPopoverWillOpen = onPopoverWillOpen
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
 
@@ -92,6 +94,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             if button.window != nil {
                 NSApp.activate(ignoringOtherApps: true)
             }
+            onPopoverWillOpen?()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }

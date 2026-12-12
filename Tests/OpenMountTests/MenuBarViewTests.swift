@@ -774,4 +774,50 @@ struct MenuBarViewTests {
         let texts = allTexts(in: row.body)
         #expect(texts.contains { $0.contains("Only this drive is removed") && $0.contains("1 other drive") })
     }
+
+    @Test func updateBannerShowsVersionAndGenericCopyAndTriggersRestart() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let bundleURL = URL(fileURLWithPath: "/Applications/OpenMount.app")
+        let execURL = bundleURL.appendingPathComponent("Contents/MacOS/OpenMount")
+        let initial = AppBundleSnapshot(bundleURL: bundleURL, executableURL: execURL, inode: 10, version: "0.6.0")
+        var onDisk = AppBundleSnapshot(bundleURL: bundleURL, executableURL: execURL, inode: 20, version: "0.7.0")
+        var restarted = false
+        let appUpdate = AppUpdateMonitor(
+            initial: initial,
+            reader: { _, _ in onDisk },
+            relauncher: { _ in },
+            terminator: { restarted = true }
+        )
+        appUpdate.checkForReplacedBundle()
+
+        let withVersion = MenuBarView(
+            store: world.store,
+            mounts: world.mounts,
+            dependencies: world.dependencies,
+            oauth: world.oauth,
+            appUpdate: appUpdate
+        )
+        let versionTexts = allTexts(in: withVersion.body)
+        #expect(versionTexts.contains(UIStrings.updateInstalled("0.7.0").displayString))
+        let restartButton = ViewProbe.buttons(in: withVersion.body).first {
+            $0.labelText == UIStrings.restart.displayString
+        }
+        #expect(restartButton != nil)
+        restartButton?.tap()
+        #expect(restarted)
+
+        // Replaced without a readable version falls back to generic copy.
+        onDisk = AppBundleSnapshot(bundleURL: bundleURL, executableURL: execURL, inode: 30, version: nil)
+        appUpdate.checkForReplacedBundle()
+        let withGeneric = MenuBarView(
+            store: world.store,
+            mounts: world.mounts,
+            dependencies: world.dependencies,
+            oauth: world.oauth,
+            appUpdate: appUpdate
+        )
+        #expect(allTexts(in: withGeneric.body).contains(UIStrings.updateInstalledGeneric.displayString))
+    }
 }

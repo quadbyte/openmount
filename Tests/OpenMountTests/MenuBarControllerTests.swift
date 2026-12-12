@@ -177,4 +177,20 @@ struct MenuBarControllerTests {
         _ = controller.perform(NSSelectorFromString("showAbout"))
         drainMainRunLoop()
     }
+
+    @Test func leftClickInvokesOnPopoverWillOpenCallback() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let (mounts, _, _) = makeWorld(fx)
+        var openCount = 0
+        let controller = MenuBarController(
+            mounts: mounts,
+            popoverContent: NSViewController(),
+            onPopoverWillOpen: { openCount += 1 }
+        )
+
+        controller.handleStatusClick(isRightClick: false)
+        drainMainRunLoop()
+        #expect(openCount == 1)
+    }
 }

@@ -144,4 +144,30 @@ struct BrandTests {
         }
         #expect(declaredKeys.sorted() == expectedKeys)
     }
+
+    @Test func brandScriptComputesMonotonicBuildNumbers() async throws {
+        let script = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("scripts/brand.py")
+
+        let cases: [(input: String, expected: String)] = [
+            ("0.6.0", "600"),
+            ("v0.6.1", "601"),
+            ("1.0.0", "10000"),
+            ("0.0.0-dev20261212", "2"),
+        ]
+        for pair in cases {
+            let outcome = try await Shell.run(
+                "/usr/bin/python3", [script.path, "build-number", pair.input], timeout: 15)
+            #expect(outcome.succeeded)
+            let value = outcome.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            #expect(value == pair.expected)
+        }
+
+        let bad = try await Shell.run(
+            "/usr/bin/python3", [script.path, "build-number", "not-a-version"], timeout: 15)
+        #expect(!bad.succeeded)
+    }
 }

@@ -92,11 +92,14 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          BUILD_NUMBER="$(python3 scripts/brand.py build-number "$VERSION")"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Packaging/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" Packaging/Info.plist
-          # The stamped plist is copied into the bundle by `make app`; the
-          # committed plist keeps its own cadence (a bump PR per release is
-          # nice-to-have, never required for the artifact to be correct).
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" Packaging/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Packaging/findersync/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" Packaging/findersync/Info.plist
+          # The stamped plists are copied into the bundles by `make app` and
+          # `build-findersync.sh`; monotonic integer CFBundleVersion ensures
+          # Launch Services always prefers newer releases over legacy builds.
 
       - name: Run the full test battery (a release ships only from green)
         run: |
