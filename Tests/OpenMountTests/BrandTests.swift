@@ -59,6 +59,10 @@ struct BrandTests {
         #expect(Brand.promptsForAdministrator == true)
     }
 
+    @Test func freeBuildOffersFuseInstaller() {
+        #expect(Brand.offersFuseInstaller == true)
+    }
+
     // MARK: Build-time parser contract
 
     /// scripts/brand.py reads Brand.swift at build time to stamp the
@@ -137,9 +141,10 @@ struct BrandTests {
 
         let boolConstants: [(name: String, expected: Bool)] = [
             ("promptsForAdministrator", Brand.promptsForAdministrator),
+            ("offersFuseInstaller", Brand.offersFuseInstaller),
         ]
         let expectedDeclaredKeys = (expectedKeys + boolConstants.map(\.name)).sorted()
-        #expect(expectedDeclaredKeys.count == 22)
+        #expect(expectedDeclaredKeys.count == 23)
 
         // Verify every `static let` declared in Brand.swift is covered above.
         let brandSource = try String(contentsOf: brandFile, encoding: .utf8)

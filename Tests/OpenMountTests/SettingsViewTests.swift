@@ -922,6 +922,63 @@ struct SettingsViewTests {
         #expect(texts.contains(UIStrings.fuseTGitHub.displayString))
     }
 
+    @Test func fuseInstallerHintsHiddenWhenOff() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let deps = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            offersFuseInstaller: false
+        )
+
+        let binariesView = BinariesSettingsTab(store: world.store, dependencies: deps, rclone: world.rclone)
+        let binariesTexts = allTexts(in: binariesView.body)
+        #expect(binariesTexts.contains(UIStrings.fuseBackendsNote.displayString))
+        #expect(!binariesTexts.contains { $0.contains(DependencyManager.brewTapCommand) })
+
+        let aboutView = AboutSettingsTab(offersFuseInstaller: false)
+        let aboutTexts = allTexts(in: aboutView.body)
+        #expect(aboutTexts.contains(UIStrings.fuseTDetectOnlyLicenseNote.displayString))
+        #expect(!aboutTexts.contains(UIStrings.fuseTLicenseNote.displayString))
+
+        let settingsView = SettingsView(
+            store: world.store,
+            dependencies: deps,
+            mounts: world.mounts,
+            loginItem: makeLoginItem(),
+            rclone: world.rclone
+        )
+        let aboutTabs = ViewProbe.findAll(settingsView.body, of: AboutSettingsTab.self)
+        #expect(aboutTabs.count == 1)
+        #expect(aboutTabs.first?.offersFuseInstaller == false)
+        if let forwarded = aboutTabs.first {
+            let forwardedTexts = allTexts(in: forwarded.body)
+            #expect(forwardedTexts.contains(UIStrings.fuseTDetectOnlyLicenseNote.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.fuseTLicenseNote.displayString))
+        }
+    }
+
+    @Test func fuseInstallerHintsShownByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+
+        let binariesView = BinariesSettingsTab(
+            store: world.store,
+            dependencies: world.dependencies,
+            rclone: world.rclone
+        )
+        let binariesTexts = allTexts(in: binariesView.body)
+        #expect(binariesTexts.contains(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand).displayString))
+        #expect(!binariesTexts.contains(UIStrings.fuseBackendsNote.displayString))
+
+        let aboutView = AboutSettingsTab()
+        let aboutTexts = allTexts(in: aboutView.body)
+        #expect(aboutTexts.contains(UIStrings.fuseTLicenseNote.displayString))
+        #expect(!aboutTexts.contains(UIStrings.fuseTDetectOnlyLicenseNote.displayString))
+    }
+
     // MARK: - Field binding helper
 
     private func findTextFieldBinding(in view: Any, placeholder: String) -> Binding<String>? {

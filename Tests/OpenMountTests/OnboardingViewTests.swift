@@ -227,4 +227,34 @@ struct OnboardingViewTests {
         let presentTexts = allTexts(in: makeView(present, fx).body)
         #expect(presentTexts.contains { $0.contains("Detected. \(Brand.appName) will use it") })
     }
+
+    @Test func fuseInstallerButtonHiddenWhenOff() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let dependencies = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            offersFuseInstaller: false
+        )
+        let view = makeView(dependencies, fx)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.fuseT.displayString))
+        #expect(texts.contains(UIStrings.fuseOptionalNote.displayString))
+        let labels = ViewProbe.buttons(in: view.body).compactMap(\.labelText)
+        #expect(!labels.contains(UIStrings.installFuseT.displayString))
+
+        let busy = makeView(dependencies, fx, fuseError: "fuse install failed", fuseWorking: true)
+        let busyTexts = allTexts(in: busy.body)
+        #expect(!busyTexts.contains("fuse install failed"))
+        #expect(!busyTexts.contains(UIStrings.working.displayString))
+    }
+
+    @Test func fuseInstallerButtonShownByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let dependencies = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]))
+        #expect(dependencies.offersFuseInstaller == Brand.offersFuseInstaller)
+        let labels = ViewProbe.buttons(in: makeView(dependencies, fx).body).compactMap(\.labelText)
+        #expect(labels.contains(UIStrings.installFuseT.displayString))
+    }
 }
