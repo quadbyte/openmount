@@ -61,12 +61,8 @@ struct ShellTests {
         }
         let code = await process.exitStatus(timeout: 10)
         #expect(code == 0)
-        // Pipe readers may deliver trailing lines just after exit.
-        for _ in 0..<20 {
-            if collected.lines.count >= 2 { break }
-            try await Task.sleep(nanoseconds: 50_000_000)
-        }
         #expect(collected.lines == ["line1", "line2"])
+        #expect(process.stdoutString() == "line1\nline2\n")
     }
 
     @Test func liveProcessForceKill() async throws {
