@@ -398,10 +398,10 @@ struct AddConnectionView: View {
 
     /// The mount path this wizard run will actually use.
     private var effectiveMountPath: String {
-        if state.useCustomMountPath, !state.customMountPath.trimmingCharacters(in: .whitespaces).isEmpty {
-            return state.customMountPath.trimmingCharacters(in: .whitespaces)
-        }
-        return "/Volumes/\(store.uniqueVolumeName(base: effectiveVolumeName))" // ui-strings:allow - path preview, not copy
+        store.resolvedMountPath(
+            volumeName: store.uniqueVolumeName(base: effectiveVolumeName),
+            custom: state.useCustomMountPath ? state.customMountPath : nil
+        )
     }
 
     private var effectiveVolumeName: String {
@@ -912,7 +912,7 @@ struct AddConnectionView: View {
     }
 
     private var customPathFootnote: String {
-        UIStrings.customMountPathFootnote
+        store.mountPointsInAppContainer ? UIStrings.customMountPathContainerFootnote : UIStrings.customMountPathFootnote
     }
 
     private var mountPathPreview: String {
@@ -1167,12 +1167,10 @@ struct AddConnectionView: View {
             // observably settled instead of racing the wizard's
             // dismissal.
             let volumeName = store.uniqueVolumeName(base: effectiveVolumeName)
-            let mountPath: String
-            if state.useCustomMountPath, !state.customMountPath.trimmingCharacters(in: .whitespaces).isEmpty {
-                mountPath = state.customMountPath.trimmingCharacters(in: .whitespaces)
-            } else {
-                mountPath = "/Volumes/\(volumeName)"
-            }
+            let mountPath = store.resolvedMountPath(
+                volumeName: volumeName,
+                custom: state.useCustomMountPath ? state.customMountPath : nil
+            )
             // Edit mode: the target drive's id is preserved (upsert
             // replaces it); create mode excludes nothing.
             let editingID = state.editSeedDriveID

@@ -390,4 +390,73 @@ final class ConfigStoreTests {
         )
         #expect(explicitFalse.unmountAllOnQuit == false)
     }
+
+    // MARK: - Mount root capability
+
+    @Test func defaultStoreUsesSystemVolumesRootAndKeepsCustomPaths() {
+        let dir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = ConfigStore(directory: dir)
+        let explicitFalse = ConfigStore(directory: dir, mountPointsInAppContainer: false)
+        #expect(ConfigStore.systemVolumesFolder == "/Volumes")
+        #expect(store.mountPointsInAppContainer == false)
+        #expect(explicitFalse.mountPointsInAppContainer == false)
+        #expect(store.defaultMountRoot == "/Volumes")
+        #expect(store.defaultMountPath(forVolumeName: "Media") == "/Volumes/Media")
+        #expect(store.resolvedMountPath(volumeName: "Media", custom: nil) == "/Volumes/Media")
+        #expect(store.resolvedMountPath(volumeName: "Media", custom: "   ") == "/Volumes/Media")
+        #expect(store.resolvedMountPath(volumeName: "Media", custom: "  /tmp/custom/Media  ") == "/tmp/custom/Media")
+        #expect(store.isInsideDefaultMountRoot("/Volumes/Media") == true)
+        #expect(store.isInsideDefaultMountRoot("/Volumes") == false)
+
+        store.upsert(CloudDrive(
+            name: "Media", remoteName: "gdrive", provider: .googleDrive,
+            mountPath: "/Volumes/Media"
+        ))
+        #expect(
+            store.defaultMountPath(forVolumeName: store.uniqueVolumeName(base: "Media"))
+                == "/Volumes/Media 2"
+        )
+    }
+
+    @Test func containerMountRootBuildsUnderSupportVolumesAndRestrictsCustomPaths() {
+        let dir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = ConfigStore(directory: dir, mountPointsInAppContainer: true)
+        let expectedRoot = dir.appendingPathComponent("Volumes").path
+        let expectedDefault = "\(expectedRoot)/Media"
+
+        #expect(store.mountPointsInAppContainer == true)
+        #expect(store.defaultMountRoot == expectedRoot)
+        #expect(store.defaultMountPath(forVolumeName: "Media") == expectedDefault)
+        #expect(store.resolvedMountPath(volumeName: "Media", custom: nil) == expectedDefault)
+        #expect(store.resolvedMountPath(volumeName: "Media", custom: "   ") == expectedDefault)
+
+        // Strict children inside the root are kept (trimmed) even before <dir>/Volumes exists.
+        #expect(
+            store.resolvedMountPath(volumeName: "Media", custom: "  \(expectedRoot)/CustomMedia  ")
+                == "\(expectedRoot)/CustomMedia"
+        )
+        #expect(
+            store.resolvedMountPath(volumeName: "Media", custom: "\(expectedRoot)/Sub/Deep")
+                == "\(expectedRoot)/Sub/Deep"
+        )
+
+        // Escape, sibling-prefix, root-itself, and relative paths fall back silently to default.
+        let rejected = [
+            "/Volumes/Media",
+            expectedRoot,
+            "\(expectedRoot)/",
+            "\(expectedRoot)/.",
+            "\(expectedRoot)2/Media",
+            "\(expectedRoot)/../Escape",
+            "\(expectedRoot)/Sub/../../Escape",
+            "Media",
+        ]
+        for candidate in rejected {
+            #expect(store.resolvedMountPath(volumeName: "Media", custom: candidate) == expectedDefault)
+        }
+    }
 }
