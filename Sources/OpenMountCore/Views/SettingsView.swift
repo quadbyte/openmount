@@ -32,7 +32,10 @@ struct SettingsView: View {
                 .tabItem { Label(UIStrings.engine, systemImage: "terminal") }
             CacheSettingsTab(store: store, mounts: mounts)
                 .tabItem { Label(UIStrings.cache, systemImage: "internaldrive") }
-            AboutSettingsTab(offersFuseInstaller: dependencies.offersFuseInstaller)
+            AboutSettingsTab(
+                offersFuseInstaller: dependencies.offersFuseInstaller,
+                offersFuseEngine: dependencies.offersFuseEngine
+            )
                 .tabItem { Label(UIStrings.about, systemImage: "info.circle") }
         }
         .padding(16)
@@ -231,16 +234,18 @@ struct BinariesSettingsTab: View {
                 }
             }
 
-            Section {
-                fuseRow(state: dependencies.fuseTState, name: UIStrings.fuseTName)
-                fuseRow(state: dependencies.macFuseState, name: UIStrings.macFUSEName)
-            } header: {
-                Text(UIStrings.fuseBackends)
-            } footer: {
-                if dependencies.offersFuseInstaller {
-                    Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
-                } else {
-                    Text(UIStrings.fuseBackendsNote)
+            if dependencies.offersFuseEngine {
+                Section {
+                    fuseRow(state: dependencies.fuseTState, name: UIStrings.fuseTName)
+                    fuseRow(state: dependencies.macFuseState, name: UIStrings.macFUSEName)
+                } header: {
+                    Text(UIStrings.fuseBackends)
+                } footer: {
+                    if dependencies.offersFuseInstaller {
+                        Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
+                    } else {
+                        Text(UIStrings.fuseBackendsNote)
+                    }
                 }
             }
 
@@ -431,9 +436,14 @@ struct CacheSettingsTab: View {
 
 struct AboutSettingsTab: View {
     let offersFuseInstaller: Bool
+    let offersFuseEngine: Bool
 
-    init(offersFuseInstaller: Bool = Brand.offersFuseInstaller) {
+    init(
+        offersFuseInstaller: Bool = Brand.offersFuseInstaller,
+        offersFuseEngine: Bool = Brand.offersFuseEngine
+    ) {
         self.offersFuseInstaller = offersFuseInstaller
+        self.offersFuseEngine = offersFuseEngine
     }
 
     /// Bundle version (CFBundleShortVersionString); falls back for
@@ -456,7 +466,7 @@ struct AboutSettingsTab: View {
                 Text(Brand.tagline)
             }
             Section {
-                Text(UIStrings.openSourceNote)
+                Text(offersFuseEngine ? UIStrings.openSourceNote : UIStrings.openSourceNoteNFSOnly)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             } header: {
@@ -464,14 +474,18 @@ struct AboutSettingsTab: View {
             }
             Section {
                 LabeledContent(UIStrings.rclone) { Link(UIStrings.rcloneWebsite, destination: URL(string: "https://rclone.org")!) }
-                LabeledContent(UIStrings.fuseTCredit) { Link(UIStrings.fuseTGitHub, destination: URL(string: "https://github.com/macos-fuse-t/fuse-t")!) }
+                if offersFuseEngine {
+                    LabeledContent(UIStrings.fuseTCredit) { Link(UIStrings.fuseTGitHub, destination: URL(string: "https://github.com/macos-fuse-t/fuse-t")!) }
+                }
             } header: {
                 Text(UIStrings.credits)
             } footer: {
-                if offersFuseInstaller {
-                    Text(UIStrings.fuseTLicenseNote)
-                } else {
-                    Text(UIStrings.fuseTDetectOnlyLicenseNote)
+                if offersFuseEngine {
+                    if offersFuseInstaller {
+                        Text(UIStrings.fuseTLicenseNote)
+                    } else {
+                        Text(UIStrings.fuseTDetectOnlyLicenseNote)
+                    }
                 }
             }
         }

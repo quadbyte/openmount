@@ -226,7 +226,7 @@ final class MountManager: ObservableObject {
 
             try await ensureMountPoint(at: drive.mountPath)
 
-            let backend = drive.backend.resolved
+            let backend = drive.backend.resolved(offersFuseEngine: dependencies.offersFuseEngine)
             let rc = RCCredentials.random()
             RCCredentialStore.record(
                 driveID: drive.id, user: rc.user, password: rc.password, in: store.directory)
@@ -783,7 +783,7 @@ final class MountManager: ObservableObject {
                     updateRuntime(drive.id) {
                         $0.phase = .mounted
                         $0.pid = pid
-                        $0.backend = drive.backend.resolved
+                        $0.backend = drive.backend.resolved(offersFuseEngine: dependencies.offersFuseEngine)
                         $0.isExternal = true
                         $0.startedAt = Date()
                         $0.rcPort = port

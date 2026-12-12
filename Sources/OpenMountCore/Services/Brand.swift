@@ -118,4 +118,9 @@ enum Brand {
     /// Whether the app ships a bundled rclone binary instead of discovering or
     /// installing one on the host. Set to true in a fork that bundles rclone.
     static let bundlesRclone = false
+
+    /// Whether the app offers the FUSE mount engine (FUSE-T / macFUSE).
+    /// Set to false in a fork that mounts exclusively over NFS.
+    /// Independent of offersFuseInstaller.
+    static let offersFuseEngine = true
 }

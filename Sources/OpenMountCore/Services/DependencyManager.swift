@@ -91,6 +91,10 @@ final class DependencyManager: ObservableObject {
     /// candidate. Defaults to Brand.bundlesRclone; injectable in tests.
     let bundlesRclone: Bool
 
+    /// Whether this build offers the FUSE mount engine (FUSE-T / macFUSE).
+    /// Defaults to Brand.offersFuseEngine; injectable in tests.
+    let offersFuseEngine: Bool
+
     /// Homebrew PATH used when we invoke brew (GUI apps see a minimal PATH).
     static let homebrewPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -105,7 +109,8 @@ final class DependencyManager: ObservableObject {
         promptsForAdministrator: Bool = Brand.promptsForAdministrator,
         offersFuseInstaller: Bool = Brand.offersFuseInstaller,
         bundleURL: URL = Bundle.main.bundleURL,
-        bundlesRclone: Bool = Brand.bundlesRclone
+        bundlesRclone: Bool = Brand.bundlesRclone,
+        offersFuseEngine: Bool = Brand.offersFuseEngine
     ) {
         let base = directory ?? ConfigStore.defaultDirectory()
         managedBinDirectory = base.appendingPathComponent("bin", isDirectory: true)
@@ -115,6 +120,7 @@ final class DependencyManager: ObservableObject {
         self.offersFuseInstaller = offersFuseInstaller
         self.bundleURL = bundleURL
         self.bundlesRclone = bundlesRclone
+        self.offersFuseEngine = offersFuseEngine
     }
 
     var rcloneURL: URL? {
