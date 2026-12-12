@@ -53,6 +53,12 @@ struct BrandTests {
         #expect(Brand.defaultMountWaitSeconds == 180)
     }
 
+    // MARK: Fork capabilities
+
+    @Test func forkCapabilityDefaults() {
+        #expect(Brand.promptsForAdministrator == true)
+    }
+
     // MARK: Build-time parser contract
 
     /// scripts/brand.py reads Brand.swift at build time to stamp the
@@ -129,6 +135,12 @@ struct BrandTests {
             .sorted()
         #expect(parsedKeys == expectedKeys)
 
+        let boolConstants: [(name: String, expected: Bool)] = [
+            ("promptsForAdministrator", Brand.promptsForAdministrator),
+        ]
+        let expectedDeclaredKeys = (expectedKeys + boolConstants.map(\.name)).sorted()
+        #expect(expectedDeclaredKeys.count == 22)
+
         // Verify every `static let` declared in Brand.swift is covered above.
         let brandSource = try String(contentsOf: brandFile, encoding: .utf8)
         let declRegex = try NSRegularExpression(pattern: #"\bstatic\s+let\s+(\w+)\b"#)
@@ -142,7 +154,7 @@ struct BrandTests {
                 declaredKeys.append(nsLine.substring(with: match.range(at: 1)))
             }
         }
-        #expect(declaredKeys.sorted() == expectedKeys)
+        #expect(declaredKeys.sorted() == expectedDeclaredKeys)
     }
 
     @Test func brandScriptComputesMonotonicBuildNumbers() async throws {
