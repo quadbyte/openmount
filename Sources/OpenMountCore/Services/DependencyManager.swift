@@ -11,6 +11,7 @@ enum DependencyError: LocalizedError, Equatable {
     case noPkgAsset
     case notManagedBinary
     case installerDisabled
+    case bundledBinary
 
     var errorDescription: String? {
         switch self {
@@ -28,6 +29,8 @@ enum DependencyError: LocalizedError, Equatable {
             return "Updates are only supported for the rclone binary managed by \(Brand.appName) (in Application Support)."
         case .installerDisabled:
             return "Installing FUSE-T is disabled in this build of \(Brand.appName)."
+        case .bundledBinary:
+            return "rclone is bundled with \(Brand.appName) and cannot be installed separately."
         }
     }
 }
@@ -80,6 +83,14 @@ final class DependencyManager: ObservableObject {
     /// Defaults to Brand.offersFuseInstaller; injectable in tests.
     let offersFuseInstaller: Bool
 
+    /// App bundle root used to resolve Brand.bundledRclonePath when
+    /// bundlesRclone is enabled. Injectable in tests.
+    let bundleURL: URL
+
+    /// Whether this build ships a bundled rclone binary as the sole
+    /// candidate. Defaults to Brand.bundlesRclone; injectable in tests.
+    let bundlesRclone: Bool
+
     /// Homebrew PATH used when we invoke brew (GUI apps see a minimal PATH).
     static let homebrewPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -92,7 +103,9 @@ final class DependencyManager: ObservableObject {
         binaries: SystemBinaries = .live,
         session: URLSession = .shared,
         promptsForAdministrator: Bool = Brand.promptsForAdministrator,
-        offersFuseInstaller: Bool = Brand.offersFuseInstaller
+        offersFuseInstaller: Bool = Brand.offersFuseInstaller,
+        bundleURL: URL = Bundle.main.bundleURL,
+        bundlesRclone: Bool = Brand.bundlesRclone
     ) {
         let base = directory ?? ConfigStore.defaultDirectory()
         managedBinDirectory = base.appendingPathComponent("bin", isDirectory: true)
@@ -100,6 +113,8 @@ final class DependencyManager: ObservableObject {
         self.session = session
         self.promptsForAdministrator = promptsForAdministrator
         self.offersFuseInstaller = offersFuseInstaller
+        self.bundleURL = bundleURL
+        self.bundlesRclone = bundlesRclone
     }
 
     var rcloneURL: URL? {
@@ -113,6 +128,12 @@ final class DependencyManager: ObservableObject {
         fuseTState.isOK || macFuseState.isOK
     }
 
+    /// Expected path of the bundled rclone binary when bundlesRclone is
+    /// enabled, or nil when this build searches the host instead.
+    var bundledRcloneURL: URL? {
+        bundlesRclone ? bundleURL.appendingPathComponent(Brand.bundledRclonePath) : nil
+    }
+
     // MARK: - Detection
 
     func refresh(preferredRclonePath: String? = nil) async {
@@ -121,7 +142,8 @@ final class DependencyManager: ObservableObject {
             managedBin: managedBinDirectory,
             preferred: preferredRclonePath,
             wellKnownPaths: binaries.rcloneSearchPaths,
-            environmentPath: binaries.environmentPath
+            environmentPath: binaries.environmentPath,
+            bundled: bundledRcloneURL
         ) {
             let version = await RcloneService.probeVersion(at: url) ?? "?"
             rcloneState = .ok(path: url.path, version: version)
@@ -145,8 +167,12 @@ final class DependencyManager: ObservableObject {
         managedBin: URL,
         preferred: String? = nil,
         wellKnownPaths: [String]? = nil,
-        environmentPath: String? = nil
+        environmentPath: String? = nil,
+        bundled: URL? = nil
     ) async -> URL? {
+        if let bundled {
+            return FileManager.default.isExecutableFile(atPath: bundled.path) ? bundled : nil
+        }
         var candidates: [URL] = []
         if let preferred, !preferred.isEmpty {
             candidates.append(URL(fileURLWithPath: (preferred as NSString).expandingTildeInPath))
@@ -193,6 +219,9 @@ final class DependencyManager: ObservableObject {
     // MARK: - rclone installation
 
     func installRcloneViaHomebrew() async throws {
+        guard !bundlesRclone else {
+            throw DependencyError.bundledBinary
+        }
         guard let brew = locateBrew() else {
             // Surface the failure in the state machine too (menu bar
             // failed-banner), not only as a thrown error the wizard sees.
@@ -213,6 +242,9 @@ final class DependencyManager: ObservableObject {
     }
 
     func installRcloneViaDownload() async throws {
+        guard !bundlesRclone else {
+            throw DependencyError.bundledBinary
+        }
         let host = URL(string: Brand.rcloneDownloadURL)?.host ?? Brand.rcloneDownloadURL
         setRcloneInstalling("Contacting \(host) ...")
         do {

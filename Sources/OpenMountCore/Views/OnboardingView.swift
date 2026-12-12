@@ -100,7 +100,7 @@ struct OnboardingView: View {
                         .foregroundColor(.red)
                         .font(.caption)
                 case .missing:
-                    Text(UIStrings.rcloneIntroduction)
+                    Text(dependencies.bundlesRclone ? UIStrings.rcloneBundledMissing : UIStrings.rcloneIntroduction)
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -114,20 +114,22 @@ struct OnboardingView: View {
                         .font(.caption)
                 }
 
-                if rcloneWorking {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text(UIStrings.working).font(.caption).foregroundColor(.secondary)
-                    }
-                } else {
-                    HStack(spacing: 12) {
-                        Button(UIStrings.installWithHomebrew) {
-                            runRcloneInstall { try await dependencies.installRcloneViaHomebrew() }
+                if !dependencies.bundlesRclone {
+                    if rcloneWorking {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text(UIStrings.working).font(.caption).foregroundColor(.secondary)
                         }
-                        Button(UIStrings.downloadWithoutHomebrew) {
-                            runRcloneInstall { try await dependencies.installRcloneViaDownload() }
+                    } else {
+                        HStack(spacing: 12) {
+                            Button(UIStrings.installWithHomebrew) {
+                                runRcloneInstall { try await dependencies.installRcloneViaHomebrew() }
+                            }
+                            Button(UIStrings.downloadWithoutHomebrew) {
+                                runRcloneInstall { try await dependencies.installRcloneViaDownload() }
+                            }
+                            .disabled(dependencies.rcloneState.isOK)
                         }
-                        .disabled(dependencies.rcloneState.isOK)
                     }
                 }
             }

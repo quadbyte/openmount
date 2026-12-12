@@ -188,11 +188,13 @@ struct BinariesSettingsTab: View {
                         Label(UIStrings.notInstalled, systemImage: "circle.dashed")
                             .foregroundColor(.orange)
                     }
-                    HStack {
-                        Button(UIStrings.installWithHomebrew) { install(with: dependencies.installRcloneViaHomebrew) }
-                        Button(UIStrings.download) { install(with: dependencies.installRcloneViaDownload) }
+                    if !dependencies.bundlesRclone {
+                        HStack {
+                            Button(UIStrings.installWithHomebrew) { install(with: dependencies.installRcloneViaHomebrew) }
+                            Button(UIStrings.download) { install(with: dependencies.installRcloneViaDownload) }
+                        }
+                        .disabled(working)
                     }
-                    .disabled(working)
                 case .installing(let step):
                     HStack {
                         ProgressView().controlSize(.small)
@@ -213,18 +215,20 @@ struct BinariesSettingsTab: View {
             } header: {
                 Text(UIStrings.rclone)
             } footer: {
-                Text(UIStrings.rcloneSearchOrder)
+                Text(dependencies.bundlesRclone ? UIStrings.rcloneBundledFooter : UIStrings.rcloneSearchOrder)
             }
 
-            Section {
-                TextField(UIStrings.rclonePathPlaceholder, text: $customPath)
-                    .textFieldStyle(.roundedBorder)
-                Button(UIStrings.useThisPath) {
-                    store.settings.preferredRclonePath = customPath.isEmpty ? nil : customPath
-                    Task { await dependencies.refresh(preferredRclonePath: customPath) }
+            if !dependencies.bundlesRclone {
+                Section {
+                    TextField(UIStrings.rclonePathPlaceholder, text: $customPath)
+                        .textFieldStyle(.roundedBorder)
+                    Button(UIStrings.useThisPath) {
+                        store.settings.preferredRclonePath = customPath.isEmpty ? nil : customPath
+                        Task { await dependencies.refresh(preferredRclonePath: customPath) }
+                    }
+                } header: {
+                    Text(UIStrings.customRclone)
                 }
-            } header: {
-                Text(UIStrings.customRclone)
             }
 
             Section {
