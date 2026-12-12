@@ -106,4 +106,9 @@ enum Brand {
     /// running the FUSE-T installer). Set to false in a fork that must
     /// never request privilege escalation.
     static let promptsForAdministrator = true
+
+    /// Whether the app offers to download and install FUSE-T. Set to
+    /// false in a fork that only detects an existing FUSE-T installation
+    /// and never installs it.
+    static let offersFuseInstaller = true
 }

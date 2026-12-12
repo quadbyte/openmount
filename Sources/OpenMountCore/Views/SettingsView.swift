@@ -32,7 +32,8 @@ struct SettingsView: View {
                 .tabItem { Label(UIStrings.engine, systemImage: "terminal") }
             CacheSettingsTab(store: store, mounts: mounts)
                 .tabItem { Label(UIStrings.cache, systemImage: "internaldrive") }
-            AboutSettingsTab().tabItem { Label(UIStrings.about, systemImage: "info.circle") }
+            AboutSettingsTab(offersFuseInstaller: dependencies.offersFuseInstaller)
+                .tabItem { Label(UIStrings.about, systemImage: "info.circle") }
         }
         .padding(16)
         .frame(width: 520, height: 480)
@@ -232,7 +233,11 @@ struct BinariesSettingsTab: View {
             } header: {
                 Text(UIStrings.fuseBackends)
             } footer: {
-                Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
+                if dependencies.offersFuseInstaller {
+                    Text(UIStrings.fuseTInstallNote(DependencyManager.brewTapCommand))
+                } else {
+                    Text(UIStrings.fuseBackendsNote)
+                }
             }
 
             if let statusMessage {
@@ -421,6 +426,12 @@ struct CacheSettingsTab: View {
 // MARK: - About
 
 struct AboutSettingsTab: View {
+    let offersFuseInstaller: Bool
+
+    init(offersFuseInstaller: Bool = Brand.offersFuseInstaller) {
+        self.offersFuseInstaller = offersFuseInstaller
+    }
+
     /// Bundle version (CFBundleShortVersionString); falls back for
     /// bundle-less dev runs.
     private var appVersion: String {
@@ -453,7 +464,11 @@ struct AboutSettingsTab: View {
             } header: {
                 Text(UIStrings.credits)
             } footer: {
-                Text(UIStrings.fuseTLicenseNote)
+                if offersFuseInstaller {
+                    Text(UIStrings.fuseTLicenseNote)
+                } else {
+                    Text(UIStrings.fuseTDetectOnlyLicenseNote)
+                }
             }
         }
         .formStyle(.grouped)

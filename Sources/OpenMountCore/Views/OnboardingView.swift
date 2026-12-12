@@ -152,32 +152,34 @@ struct OnboardingView: View {
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if fuseError != nil {
-                    Label(fuseError ?? "", systemImage: "exclamationmark.triangle")
-                        .foregroundColor(.orange)
-                        .font(.caption)
-                }
-
-                if fuseWorking {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text(UIStrings.working).font(.caption).foregroundColor(.secondary)
+                if dependencies.offersFuseInstaller {
+                    if fuseError != nil {
+                        Label(fuseError ?? "", systemImage: "exclamationmark.triangle")
+                            .foregroundColor(.orange)
+                            .font(.caption)
                     }
-                } else {
-                    HStack {
-                        Button(UIStrings.installFuseT) {
-                            fuseWorking = true
-                            fuseError = nil
-                            Task {
-                                do {
-                                    try await dependencies.installFuseT()
-                                } catch {
-                                    fuseError = error.localizedDescription
-                                }
-                                fuseWorking = false
-                            }
+
+                    if fuseWorking {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text(UIStrings.working).font(.caption).foregroundColor(.secondary)
                         }
-                        .disabled(dependencies.fuseTState.isOK)
+                    } else {
+                        HStack {
+                            Button(UIStrings.installFuseT) {
+                                fuseWorking = true
+                                fuseError = nil
+                                Task {
+                                    do {
+                                        try await dependencies.installFuseT()
+                                    } catch {
+                                        fuseError = error.localizedDescription
+                                    }
+                                    fuseWorking = false
+                                }
+                            }
+                            .disabled(dependencies.fuseTState.isOK)
+                        }
                     }
                 }
             }
