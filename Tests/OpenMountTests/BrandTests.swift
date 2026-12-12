@@ -63,6 +63,11 @@ struct BrandTests {
         #expect(Brand.offersFuseInstaller == true)
     }
 
+    @Test func freeBuildDoesNotBundleRclone() {
+        #expect(Brand.bundlesRclone == false)
+        #expect(Brand.bundledRclonePath == "Contents/MacOS/rclone")
+    }
+
     // MARK: Build-time parser contract
 
     /// scripts/brand.py reads Brand.swift at build time to stamp the
@@ -89,6 +94,7 @@ struct BrandTests {
             ("copyright", Brand.copyright),
             ("license", Brand.license),
             ("tagline", Brand.tagline),
+            ("bundledRclonePath", Brand.bundledRclonePath),
         ]
         for pair in stringConstants {
             let outcome = try await Shell.run(
@@ -120,7 +126,7 @@ struct BrandTests {
         }
 
         let expectedKeys = (stringConstants.map(\.name) + intConstants.map(\.name)).sorted()
-        #expect(expectedKeys.count == 21)
+        #expect(expectedKeys.count == 22)
 
         // Verify brand.py parses the exact same key set (no silent drop or drift).
         let inspectCode = """
@@ -142,9 +148,10 @@ struct BrandTests {
         let boolConstants: [(name: String, expected: Bool)] = [
             ("promptsForAdministrator", Brand.promptsForAdministrator),
             ("offersFuseInstaller", Brand.offersFuseInstaller),
+            ("bundlesRclone", Brand.bundlesRclone),
         ]
         let expectedDeclaredKeys = (expectedKeys + boolConstants.map(\.name)).sorted()
-        #expect(expectedDeclaredKeys.count == 23)
+        #expect(expectedDeclaredKeys.count == 25)
 
         // Verify every `static let` declared in Brand.swift is covered above.
         let brandSource = try String(contentsOf: brandFile, encoding: .utf8)

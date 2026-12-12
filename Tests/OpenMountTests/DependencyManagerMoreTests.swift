@@ -93,6 +93,13 @@ struct DependencyManagerMoreTests {
         )
     }
 
+    @Test func bundledRcloneErrorDescription() {
+        #expect(
+            DependencyError.bundledBinary.errorDescription
+                == "rclone is bundled with \(Brand.appName) and cannot be installed separately."
+        )
+    }
+
     @MainActor
     @Test func stateIsOKOnlyForTheOKCase() {
         #expect(DependencyManager.State.ok(path: "/x", version: "1").isOK)
@@ -695,6 +702,150 @@ struct DependencyManagerMoreTests {
         #expect(FuseInstallerDisabledCountingURLProtocol.requestCount == 0)
         #expect(!FileManager.default.fileExists(atPath: marker.path))
     }
+
+    @MainActor
+    @Test func bundledRcloneBeatsPreferredAndManaged() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let bundled = writeExec(fx, Brand.bundledRclonePath, "#!/bin/bash\necho 'rclone v1.69.0'\nexit 0\n")
+        let preferred = writeExec(fx, "preferred/rclone", "#!/bin/bash\necho 'rclone v1.0.0'\nexit 0\n")
+        _ = writeExec(fx, "bin/rclone", "#!/bin/bash\necho 'rclone v1.0.0'\nexit 0\n")
+
+        let found = await DependencyManager.locateRclone(
+            managedBin: fx.root.appendingPathComponent("bin", isDirectory: true),
+            preferred: preferred.path,
+            wellKnownPaths: [],
+            environmentPath: "",
+            bundled: bundled
+        )
+        #expect(found == bundled)
+    }
+
+    @MainActor
+    @Test func bundledRcloneMissingYieldsNil() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let preferred = writeExec(fx, "preferred/rclone", "#!/bin/bash\necho 'rclone v1.0.0'\nexit 0\n")
+        _ = writeExec(fx, "bin/rclone", "#!/bin/bash\necho 'rclone v1.0.0'\nexit 0\n")
+        let managedDir = fx.root.appendingPathComponent("bin", isDirectory: true)
+
+        let missing = fx.root.appendingPathComponent(Brand.bundledRclonePath)
+        let notFound = await DependencyManager.locateRclone(
+            managedBin: managedDir,
+            preferred: preferred.path,
+            wellKnownPaths: [],
+            environmentPath: "",
+            bundled: missing
+        )
+        #expect(notFound == nil)
+
+        // Present on disk but not executable must also yield nil (no fallback).
+        try? FileManager.default.createDirectory(
+            at: missing.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try? "not executable".data(using: .utf8)?.write(to: missing)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: missing.path)
+        let nonExec = await DependencyManager.locateRclone(
+            managedBin: managedDir,
+            preferred: preferred.path,
+            wellKnownPaths: [],
+            environmentPath: "",
+            bundled: missing
+        )
+        #expect(nonExec == nil)
+    }
+
+    @MainActor
+    @Test func bundledRcloneRefreshSetsRcloneURL() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let expectedURL = fx.root.appendingPathComponent(Brand.bundledRclonePath)
+
+        // Missing bundled binary -> .missing (no fallback).
+        let manager = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            bundleURL: fx.root,
+            bundlesRclone: true
+        )
+        #expect(manager.bundledRcloneURL == expectedURL)
+        await manager.refresh()
+        #expect(manager.rcloneState == .missing)
+        #expect(manager.rcloneURL == nil)
+
+        // Executable bundled binary -> .ok with bundled path, and updateManagedRclone refuses.
+        let bundled = writeExec(fx, Brand.bundledRclonePath, "#!/bin/bash\necho 'rclone v1.69.0'\nexit 0\n")
+        await manager.refresh()
+        #expect(manager.rcloneURL?.path == bundled.path)
+        #expect(manager.rcloneState == .ok(path: bundled.path, version: "1.69.0"))
+        await #expect(throws: DependencyError.notManagedBinary) {
+            try await manager.updateManagedRclone()
+        }
+    }
+
+    @MainActor
+    @Test func bundledRcloneInstallersRefused() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        BundledRcloneCountingURLProtocol.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [BundledRcloneCountingURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let brewMarker = fx.root.appendingPathComponent("brew-ran")
+        let manager = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([
+                "brew": "#!/bin/bash\ntouch \"\(brewMarker.path)\"\nexit 0\n",
+            ]),
+            session: session,
+            bundleURL: fx.root,
+            bundlesRclone: true
+        )
+        let before = manager.rcloneState
+
+        await #expect(throws: DependencyError.bundledBinary) {
+            try await manager.installRcloneViaHomebrew()
+        }
+        await #expect(throws: DependencyError.bundledBinary) {
+            try await manager.installRcloneViaDownload()
+        }
+        #expect(BundledRcloneCountingURLProtocol.requestCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: brewMarker.path))
+        #expect(manager.rcloneState == before)
+    }
+
+    @MainActor
+    @Test func bundledRcloneOffKeepsSearchOrder() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let manager = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]))
+        #expect(manager.bundlesRclone == Brand.bundlesRclone)
+        #expect(manager.bundledRcloneURL == nil)
+
+        let preferred = writeExec(fx, "preferred/rclone", "#!/bin/bash\necho 'rclone v1.0.0'\nexit 0\n")
+        let managed = writeExec(fx, "bin/rclone", "#!/bin/bash\necho 'rclone v1.0.0'\nexit 0\n")
+        let managedDir = fx.root.appendingPathComponent("bin", isDirectory: true)
+
+        let fromPreferred = await DependencyManager.locateRclone(
+            managedBin: managedDir,
+            preferred: preferred.path,
+            wellKnownPaths: [],
+            environmentPath: "",
+            bundled: nil
+        )
+        #expect(fromPreferred == preferred)
+
+        let fromManaged = await DependencyManager.locateRclone(
+            managedBin: managedDir,
+            preferred: nil,
+            wellKnownPaths: [],
+            environmentPath: "",
+            bundled: nil
+        )
+        #expect(fromManaged == managed)
+    }
 }
 
 private final class DisallowedInstallCountingURLProtocol: URLProtocol {
@@ -727,6 +878,35 @@ private final class DisallowedInstallCountingURLProtocol: URLProtocol {
 }
 
 private final class FuseInstallerDisabledCountingURLProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private static var count = 0
+
+    static var requestCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    static func reset() {
+        lock.lock()
+        count = 0
+        lock.unlock()
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.count += 1
+        Self.lock.unlock()
+        client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+    }
+
+    override func stopLoading() {}
+}
+
+private final class BundledRcloneCountingURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var count = 0
 

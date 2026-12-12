@@ -111,4 +111,11 @@ enum Brand {
     /// false in a fork that only detects an existing FUSE-T installation
     /// and never installs it.
     static let offersFuseInstaller = true
+
+    /// Relative path inside the app bundle where a bundled rclone binary lives.
+    static let bundledRclonePath = "Contents/MacOS/rclone"
+
+    /// Whether the app ships a bundled rclone binary instead of discovering or
+    /// installing one on the host. Set to true in a fork that bundles rclone.
+    static let bundlesRclone = false
 }

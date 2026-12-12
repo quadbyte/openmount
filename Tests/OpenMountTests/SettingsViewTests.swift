@@ -979,6 +979,78 @@ struct SettingsViewTests {
         #expect(!aboutTexts.contains(UIStrings.fuseTDetectOnlyLicenseNote.displayString))
     }
 
+    @Test func bundledRcloneHidesCustomPathAndSearchOrder() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let deps = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            bundleURL: fx.root,
+            bundlesRclone: true
+        )
+        await deps.refresh()
+
+        let view = BinariesSettingsTab(store: world.store, dependencies: deps, rclone: world.rclone)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.rcloneBundledFooter.displayString))
+        #expect(!texts.contains(UIStrings.rcloneSearchOrder.displayString))
+        #expect(!texts.contains(UIStrings.customRclone.displayString))
+        let buttons = probeButtons(in: view.body)
+        #expect(!buttons.contains { $0.labelText == UIStrings.installWithHomebrew.displayString })
+        #expect(!buttons.contains { $0.labelText == UIStrings.download.displayString })
+    }
+
+    @Test func bundledRcloneOkStateHidesUpdateButton() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let bundled = fx.root.appendingPathComponent(Brand.bundledRclonePath)
+        try FileManager.default.createDirectory(
+            at: bundled.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try "#!/bin/bash\necho 'rclone v1.69.0'\nexit 0\n".write(
+            to: bundled, atomically: true, encoding: .utf8
+        )
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundled.path)
+
+        let deps = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            bundleURL: fx.root,
+            bundlesRclone: true
+        )
+        await deps.refresh()
+
+        let view = BinariesSettingsTab(store: world.store, dependencies: deps, rclone: world.rclone)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(bundled.path))
+        #expect(texts.contains(UIStrings.rcloneBundledFooter.displayString))
+        let buttons = probeButtons(in: view.body)
+        #expect(!buttons.contains { $0.labelText == UIStrings.checkForRcloneUpdates.displayString })
+    }
+
+    @Test func bundledRcloneOffShowsCustomPath() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        await world.dependencies.refresh()
+
+        let view = BinariesSettingsTab(
+            store: world.store,
+            dependencies: world.dependencies,
+            rclone: world.rclone
+        )
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.rcloneSearchOrder.displayString))
+        #expect(texts.contains(UIStrings.customRclone.displayString))
+        #expect(!texts.contains(UIStrings.rcloneBundledFooter.displayString))
+        let buttons = probeButtons(in: view.body)
+        #expect(buttons.contains { $0.labelText == UIStrings.installWithHomebrew.displayString })
+        #expect(buttons.contains { $0.labelText == UIStrings.download.displayString })
+    }
+
     // MARK: - Field binding helper
 
     private func findTextFieldBinding(in view: Any, placeholder: String) -> Binding<String>? {
