@@ -110,7 +110,7 @@ enum ViewProbe {
         return String(describing: value)
     }
 
-    private static func format(key: String, arguments: [String]) -> String {
+    static func format(key: String, arguments: [String]) -> String {
         guard !arguments.isEmpty else { return key }
         var result = ""
         var rest = Substring(key)
@@ -127,9 +127,44 @@ enum ViewProbe {
                 result += arguments[index]
                 index += 1
             }
-            // Skip the format specifier characters.
-            var skip = rest.index(after: percent)
-            while skip < rest.endIndex, "lld@f.0123456789xXeEgGcCsSuU".contains(rest[skip]) {
+            // Advance past one printf format specifier:
+            // [positional digits$] [flags] [width] [.precision] [length] conversion.
+            var skip = after
+            var pos = skip
+            while pos < rest.endIndex, "0123456789".contains(rest[pos]) {
+                pos = rest.index(after: pos)
+            }
+            if pos > skip, pos < rest.endIndex, rest[pos] == "$" {
+                skip = rest.index(after: pos)
+            }
+            while skip < rest.endIndex, "-+ #0".contains(rest[skip]) {
+                skip = rest.index(after: skip)
+            }
+            if skip < rest.endIndex, rest[skip] == "*" {
+                skip = rest.index(after: skip)
+            } else {
+                while skip < rest.endIndex, "0123456789".contains(rest[skip]) {
+                    skip = rest.index(after: skip)
+                }
+            }
+            if skip < rest.endIndex, rest[skip] == "." {
+                skip = rest.index(after: skip)
+                if skip < rest.endIndex, rest[skip] == "*" {
+                    skip = rest.index(after: skip)
+                } else {
+                    while skip < rest.endIndex, "0123456789".contains(rest[skip]) {
+                        skip = rest.index(after: skip)
+                    }
+                }
+            }
+            if skip < rest.endIndex, "hljztqL".contains(rest[skip]) {
+                let first = rest[skip]
+                skip = rest.index(after: skip)
+                if (first == "h" || first == "l"), skip < rest.endIndex, rest[skip] == first {
+                    skip = rest.index(after: skip)
+                }
+            }
+            if skip < rest.endIndex, "@diuoxXfFeEgGaAcCsSp".contains(rest[skip]) {
                 skip = rest.index(after: skip)
             }
             rest = rest[skip...]
@@ -142,13 +177,26 @@ enum ViewProbe {
 
     struct ProbedButton {
         let labelText: String?
-        let action: (() -> Void)?
+        let action: (@MainActor () -> Void)?
 
         /// Invokes the button action (app actions are main-actor; tests
         /// construct views on the main actor).
+        @MainActor
         func tap() {
             action?()
         }
+    }
+
+    /// Unwraps a SwiftUI ButtonAction's `closure` child without triggering
+    /// the unsupported `@MainActor () -> Void` to `() -> Void` runtime cast.
+    static func extractButtonAction(from closureValue: Any) -> (@MainActor () -> Void)? {
+        if let isolated = closureValue as? @MainActor () -> Void {
+            return isolated
+        }
+        if let plain = closureValue as? () -> Void {
+            return { plain() }
+        }
+        return nil
     }
 
     /// All buttons with their label text and invocable action, matched by
@@ -164,19 +212,13 @@ enum ViewProbe {
         let typeName = String(describing: Swift.type(of: value))
         if typeName.hasPrefix("Button<") {
             var label: Any?
-            var action: (() -> Void)?
+            var action: (@MainActor () -> Void)?
             for child in mirror.children {
                 if child.label == "label" { label = child.value }
                 if child.label == "action" {
                     let actionMirror = Mirror(reflecting: child.value)
                     for inner in actionMirror.children where inner.label == "closure" {
-                        // SwiftUI types the closure @MainActor () -> (); the
-                        // plain cast can fail on that, so try the isolated
-                        // type too (spike-verified both paths).
-                        action = (inner.value as? @MainActor () -> Void) as? () -> Void
-                        if action == nil {
-                            action = inner.value as? () -> Void
-                        }
+                        action = extractButtonAction(from: inner.value)
                     }
                 }
             }

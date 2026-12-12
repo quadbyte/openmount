@@ -52,14 +52,13 @@ struct ExclusionChallengeTests {
         var results: [ViewProbe.ProbedButton] = []
         for node in findNodes(view, prefix: "Button<") {
             var label: Any?
-            var action: (() -> Void)?
+            var action: (@MainActor () -> Void)?
             for child in Mirror(reflecting: node).children {
                 if child.label == "label" || child.label == "title" { label = child.value }
                 if child.label == "action" {
                     let actionMirror = Mirror(reflecting: child.value)
                     for inner in actionMirror.children where inner.label == "closure" {
-                        action = (inner.value as? @MainActor () -> Void) as? () -> Void
-                        if action == nil { action = inner.value as? () -> Void }
+                        action = ViewProbe.extractButtonAction(from: inner.value)
                     }
                 }
             }

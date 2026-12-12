@@ -83,7 +83,9 @@ struct NetworkMonitorTests {
     @Test func deinitCancelsTheMonitor() {
         let fake = FakePathMonitor()
         var subject: NetworkMonitor? = NetworkMonitor(monitor: fake)
-        #expect(fake.cancelCount == 0)
+        withExtendedLifetime(subject) {
+            #expect(fake.cancelCount == 0)
+        }
         subject = nil
         // Deallocation cancels the path monitor and removes the
         // workspace observers.

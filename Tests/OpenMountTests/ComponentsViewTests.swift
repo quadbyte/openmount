@@ -295,4 +295,19 @@ struct ComponentsViewTests {
         #expect(bare.contains("Service")) // ui-strings:allow - test-supplied input, not app copy
         #expect(bare.contains("gdrive"))
     }
+
+    // MARK: - ViewProbe printf formatting
+
+    @Test func viewProbeFormatsPrintfSpecifiersWithoutSwallowingTrailingText() {
+        #expect(ViewProbe.format(key: "%dsec", arguments: ["5"]) == "5sec")
+        #expect(ViewProbe.format(key: "%lldfiles", arguments: ["12"]) == "12files")
+        #expect(ViewProbe.format(key: "100%% done %@!", arguments: ["ok"]) == "100% done ok!")
+        #expect(ViewProbe.format(key: "%.2fGB", arguments: ["3.50"]) == "3.50GB")
+        #expect(ViewProbe.format(key: "%1$@s %2$lldfiles", arguments: ["a", "2"]) == "as 2files")
+
+        #expect(ViewProbe.textString(Text("\(Int32(5))sec")) == "5sec")
+        #expect(ViewProbe.textString(Text("\(12)files")) == "12files")
+        #expect(ViewProbe.textString(Text("100% done \("ok")!")) == "100% done ok!")
+        #expect(ViewProbe.textString(Text("\(3.5)GB")) == "3.5GB")
+    }
 }
