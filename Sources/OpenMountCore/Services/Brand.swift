@@ -123,4 +123,9 @@ enum Brand {
     /// Set to false in a fork that mounts exclusively over NFS.
     /// Independent of offersFuseInstaller.
     static let offersFuseEngine = true
+
+    /// Whether drives unmount automatically when the app quits unless the
+    /// user turns the preference off. Set to true in a fork where mounts
+    /// should stop on quit by default.
+    static let unmountAllOnQuitByDefault = false
 }

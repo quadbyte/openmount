@@ -102,7 +102,7 @@ struct GeneralSettingsTab: View {
             } header: {
                 Text(UIStrings.behavior)
             } footer: {
-                Text(UIStrings.restartNote)
+                Text(store.unmountAllOnQuitByDefault ? UIStrings.restartNoteUnmountByDefault : UIStrings.restartNote)
             }
 
             Section {
