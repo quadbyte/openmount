@@ -176,4 +176,121 @@ struct ShellMoreTests {
         #expect(status != 0)
         #expect(Date().timeIntervalSince(start) < 20)
     }
+
+    @Test func liveProcessExitStatusDrainsStdoutAndStderrBeforeReturning() async throws {
+        let outPayload = String(repeating: "stdout-chunk-", count: 300)
+        let errPayload = String(repeating: "stderr-chunk-", count: 300)
+        for _ in 0..<20 {
+            let collected = LockedLines()
+            let process = try LiveProcess(
+                program: URL(fileURLWithPath: "/bin/sh"),
+                arguments: ["-c", #"printf "%s\n" "$1"; printf "%s\n" "$2" >&2"#, "_", outPayload, errPayload]
+            ) { line in
+                collected.append(line)
+            }
+            let code = await process.exitStatus()
+            #expect(code == 0)
+            #expect(process.stdoutString() == outPayload + "\n")
+            #expect(process.stderrString() == errPayload + "\n")
+            let lines = collected.lines
+            #expect(lines.contains(outPayload))
+            #expect(lines.contains(errPayload))
+        }
+    }
+
+    @Test func pipeAccumulatorWaitForEOFReturnsImmediatelyAfterClose() async throws {
+        let accumulator = PipeAccumulator()
+        try accumulator.pipe.fileHandleForWriting.write(contentsOf: Data("fast-eof".utf8))
+        try accumulator.pipe.fileHandleForWriting.close()
+
+        await accumulator.waitForEOF(timeout: 2.0)
+        #expect(accumulator.collectedString() == "fast-eof")
+
+        let start = Date()
+        await accumulator.waitForEOF(timeout: 2.0)
+        #expect(Date().timeIntervalSince(start) < 0.1)
+        #expect(accumulator.collectedString() == "fast-eof")
+    }
+
+    @Test func pipeAccumulatorWaitForEOFWaitsForDelayedClose() async throws {
+        let collected = LockedLines()
+        let accumulator = PipeAccumulator(lineHandler: { line in
+            collected.append(line)
+        })
+        let writer = Task {
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            try? accumulator.pipe.fileHandleForWriting.write(contentsOf: Data("first-line\ntrailing".utf8))
+            try? accumulator.pipe.fileHandleForWriting.close()
+        }
+        await accumulator.waitForEOF(timeout: 5.0)
+        await writer.value
+        #expect(accumulator.collectedString() == "first-line\ntrailing")
+        #expect(collected.lines == ["first-line", "trailing"])
+    }
+
+    @Test func pipeAccumulatorWaitForEOFTimesOutAndDetachesWhenWriteEndStaysOpen() async throws {
+        let collected = LockedLines()
+        let accumulator = PipeAccumulator(lineHandler: { line in
+            collected.append(line)
+        })
+        defer { try? accumulator.pipe.fileHandleForWriting.close() }
+        try accumulator.pipe.fileHandleForWriting.write(contentsOf: Data("partial-without-newline".utf8))
+
+        // Wait for readabilityHandler to consume the written bytes before
+        // starting the short EOF timeout so CI dispatch latency cannot flake.
+        let deliveryDeadline = Date().addingTimeInterval(2.0)
+        while accumulator.collectedString() != "partial-without-newline" && Date() < deliveryDeadline {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        #expect(accumulator.collectedString() == "partial-without-newline")
+
+        let start = Date()
+        await accumulator.waitForEOF(timeout: 0.15)
+        #expect(Date().timeIntervalSince(start) < 1.5)
+        #expect(accumulator.pipe.fileHandleForReading.readabilityHandler == nil)
+        #expect(accumulator.collectedString() == "partial-without-newline")
+        #expect(collected.lines == ["partial-without-newline"])
+
+        let secondStart = Date()
+        await accumulator.waitForEOF(timeout: 2.0)
+        #expect(Date().timeIntervalSince(secondStart) < 0.1)
+    }
+
+    @Test func pipeAccumulatorWaitForEOFUnwindsOnTaskCancellation() async throws {
+        let accumulator = PipeAccumulator()
+        defer { try? accumulator.pipe.fileHandleForWriting.close() }
+
+        let start = Date()
+        let task = Task { await accumulator.waitForEOF(timeout: 10.0) }
+        try await Task.sleep(nanoseconds: 30_000_000)
+        task.cancel()
+        await task.value
+        #expect(Date().timeIntervalSince(start) < 1.0)
+        #expect(accumulator.pipe.fileHandleForReading.readabilityHandler != nil)
+
+        try accumulator.pipe.fileHandleForWriting.close()
+        await accumulator.waitForEOF(timeout: 2.0)
+    }
+
+    @Test func shellRunReturnsBoundedWhenGrandchildKeepsPipesOpen() async throws {
+        var fx = Fixtures()
+        fx.killsLeakedProcessesOnCleanup = true
+        defer { fx.cleanup() }
+        let pidFile = fx.root.appendingPathComponent("grandchild.pid")
+        defer {
+            if let text = try? String(contentsOf: pidFile, encoding: .utf8),
+               let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                _ = Shell.signal(pid: pid, SIGKILL)
+            }
+        }
+        let start = Date()
+        let outcome = try await Shell.run(
+            "/bin/sh",
+            ["-c", "printf 'parent-out'; sleep 10 & echo $! > '\(pidFile.path)'"],
+            timeout: 10
+        )
+        #expect(outcome.exitCode == 0)
+        #expect(outcome.stdout == "parent-out")
+        #expect(Date().timeIntervalSince(start) < 5.0)
+    }
 }

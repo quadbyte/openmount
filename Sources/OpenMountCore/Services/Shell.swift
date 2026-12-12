@@ -112,6 +112,7 @@ final class PipeAccumulator: @unchecked Sendable {
     private let lock = NSLock()
     private var data = Data()
     private var pending = Data()
+    private var eof = false
     private let lineHandler: (@Sendable (String) -> Void)?
 
     init(lineHandler: (@Sendable (String) -> Void)? = nil) {
@@ -122,10 +123,15 @@ final class PipeAccumulator: @unchecked Sendable {
             if chunk.isEmpty {
                 handle.readabilityHandler = nil
                 self.flushPendingLine()
+                self.markEOF()
                 return
             }
             self.consume(chunk)
         }
+    }
+
+    deinit {
+        pipe.fileHandleForReading.readabilityHandler = nil
     }
 
     private func consume(_ chunk: Data) {
@@ -152,6 +158,38 @@ final class PipeAccumulator: @unchecked Sendable {
         lock.unlock()
         if !rest.isEmpty {
             lineHandler?(String(decoding: rest, as: UTF8.self))
+        }
+    }
+
+    private func markEOF() {
+        lock.lock()
+        eof = true
+        lock.unlock()
+    }
+
+    private func isEOF() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return eof
+    }
+
+    /// Waits until the readability handler has observed EOF and flushed any
+    /// trailing bytes, or until the bounded timeout expires (for example,
+    /// when a detached grandchild inherits the write end of the pipe).
+    func waitForEOF(timeout: TimeInterval = 2.0) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !isEOF() {
+            if Date() >= deadline {
+                pipe.fileHandleForReading.readabilityHandler = nil
+                flushPendingLine()
+                markEOF()
+                return
+            }
+            do {
+                try await Task.sleep(nanoseconds: 5_000_000)
+            } catch {
+                return
+            }
         }
     }
 
@@ -209,8 +247,11 @@ enum Shell {
             _ = await waiter.exitStatus()
         }
 
-        // Give the pipes a beat to deliver trailing bytes after termination.
-        try? await Task.sleep(nanoseconds: 80_000_000)
+        // Drain both pipes to EOF (bounded so an inherited fd in a detached
+        // grandchild cannot hang the caller).
+        async let outDrained: Void = out.waitForEOF()
+        async let errDrained: Void = err.waitForEOF()
+        _ = await (outDrained, errDrained)
 
         let status = process.terminationStatus
         return ExecOutcome(
@@ -400,38 +441,47 @@ final class LiveProcess: @unchecked Sendable, Identifiable {
     /// then SIGKILL. All waits use cancellation-safe polling so a process
     /// that ignores SIGTERM can never wedge a task group at scope exit.
     func exitStatus(timeout: TimeInterval? = nil) async -> Int32 {
-        guard let timeout else { return await waiter.exitStatus() }
-
-        let timedOut: Bool = await withTaskGroup(of: Bool.self) { group in
-            group.addTask {
-                let deadline = Date().addingTimeInterval(timeout)
-                while true {
-                    if !self.process.isRunning { return false }
-                    if Date() >= deadline { return true }
-                    do {
-                        try await Task.sleep(nanoseconds: 50_000_000)
-                    } catch {
-                        return false
+        if let timeout {
+            let timedOut: Bool = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    let deadline = Date().addingTimeInterval(timeout)
+                    while true {
+                        if !self.process.isRunning { return false }
+                        if Date() >= deadline { return true }
+                        do {
+                            try await Task.sleep(nanoseconds: 50_000_000)
+                        } catch {
+                            return false
+                        }
                     }
                 }
+                let timedOut = await group.next() ?? false
+                group.cancelAll()
+                return timedOut
             }
-            let timedOut = await group.next() ?? false
-            group.cancelAll()
-            return timedOut
-        }
 
-        if timedOut {
-            terminate()
-            let killDeadline = Date().addingTimeInterval(3)
-            while Date() < killDeadline {
-                if !process.isRunning { break }
-                try? await Task.sleep(nanoseconds: 100_000_000)
-            }
-            if process.isRunning {
-                forceKill()
+            if timedOut {
+                terminate()
+                let killDeadline = Date().addingTimeInterval(3)
+                while Date() < killDeadline {
+                    if !process.isRunning { break }
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                if process.isRunning {
+                    forceKill()
+                }
             }
         }
-        return await waiter.exitStatus()
+        let status = await waiter.exitStatus()
+        await drainPipes()
+        return status
+    }
+
+    private func drainPipes() async {
+        guard let stdout, let stderr else { return }
+        async let outDrained: Void = stdout.waitForEOF()
+        async let errDrained: Void = stderr.waitForEOF()
+        _ = await (outDrained, errDrained)
     }
 
     /// Graceful stop (SIGTERM).
