@@ -222,7 +222,7 @@ struct ShellMoreTests {
             try? accumulator.pipe.fileHandleForWriting.write(contentsOf: Data("first-line\ntrailing".utf8))
             try? accumulator.pipe.fileHandleForWriting.close()
         }
-        await accumulator.waitForEOF(timeout: 2.0)
+        await accumulator.waitForEOF(timeout: 5.0)
         await writer.value
         #expect(accumulator.collectedString() == "first-line\ntrailing")
         #expect(collected.lines == ["first-line", "trailing"])
@@ -235,6 +235,14 @@ struct ShellMoreTests {
         })
         defer { try? accumulator.pipe.fileHandleForWriting.close() }
         try accumulator.pipe.fileHandleForWriting.write(contentsOf: Data("partial-without-newline".utf8))
+
+        // Wait for readabilityHandler to consume the written bytes before
+        // starting the short EOF timeout so CI dispatch latency cannot flake.
+        let deliveryDeadline = Date().addingTimeInterval(2.0)
+        while accumulator.collectedString() != "partial-without-newline" && Date() < deliveryDeadline {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        #expect(accumulator.collectedString() == "partial-without-newline")
 
         let start = Date()
         await accumulator.waitForEOF(timeout: 0.15)

@@ -97,12 +97,18 @@ struct ShellTests {
 /// Thread-safe line collector for streaming assertions.
 final class LockedLines: @unchecked Sendable {
     private let lock = NSLock()
-    private(set) var lines: [String] = []
+    private var storage: [String] = []
+
+    var lines: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
 
     func append(_ line: String) {
         lock.lock()
         defer { lock.unlock() }
-        lines.append(line)
+        storage.append(line)
     }
 }
 
