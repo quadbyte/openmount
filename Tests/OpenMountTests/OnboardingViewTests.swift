@@ -294,4 +294,40 @@ struct OnboardingViewTests {
         #expect(labels.contains(UIStrings.installWithHomebrew.displayString))
         #expect(labels.contains(UIStrings.downloadWithoutHomebrew.displayString))
     }
+
+    @Test func fuseEngineOffHidesBothFuseSections() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let dependencies = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries([:]),
+            offersFuseEngine: false
+        )
+        let view = makeView(dependencies, fx)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.rcloneEngine.displayString))
+        #expect(!texts.contains(UIStrings.fuseT.displayString))
+        #expect(!texts.contains(UIStrings.fuseOptionalNote.displayString))
+        #expect(!texts.contains(UIStrings.macFUSE.displayString))
+        #expect(!texts.contains(UIStrings.macFUSENotInstalled.displayString))
+        #expect(!texts.contains(UIStrings.fuseDetected.displayString))
+        let labels = ViewProbe.buttons(in: view.body).compactMap(\.labelText)
+        #expect(!labels.contains(UIStrings.installFuseT.displayString))
+
+        let busy = makeView(dependencies, fx, fuseError: "fuse install failed", fuseWorking: true)
+        let busyTexts = allTexts(in: busy.body)
+        #expect(!busyTexts.contains("fuse install failed"))
+        #expect(!busyTexts.contains(UIStrings.working.displayString))
+    }
+
+    @Test func fuseEngineOnShowsBothFuseSectionsByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let dependencies = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]))
+        #expect(dependencies.offersFuseEngine == Brand.offersFuseEngine)
+        let view = makeView(dependencies, fx)
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.fuseT.displayString))
+        #expect(texts.contains(UIStrings.macFUSE.displayString))
+    }
 }

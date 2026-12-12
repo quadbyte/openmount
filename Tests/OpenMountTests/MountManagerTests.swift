@@ -322,7 +322,8 @@ struct MountManagerTests {
         authorizeToken: String? = #"{"access_token":"tok-123","token_type":"bearer"}"#,
         authorizeInterrupt: Bool = false,
         userinfoSucceeds: Bool = true,
-        rcClientFactory: ((Int?, RCCredentials) -> RcloneRCClient?)? = nil
+        rcClientFactory: ((Int?, RCCredentials) -> RcloneRCClient?)? = nil,
+        offersFuseEngine: Bool = Brand.offersFuseEngine
     ) -> (manager: MountManager, rclone: RcloneService, store: ConfigStore) {
         let path = mountPath ?? fx.root.appendingPathComponent("Vol").path
         var scripts = extraScripts
@@ -359,7 +360,7 @@ struct MountManagerTests {
             binaries: binaries,
             configWriter: fx.writeFakeConfiguration
         )
-        let deps = DependencyManager(directory: fx.root, binaries: binaries, session: StubbedSession.make())
+        let deps = DependencyManager(directory: fx.root, binaries: binaries, session: StubbedSession.make(), offersFuseEngine: offersFuseEngine)
         let store = ConfigStore(directory: fx.root)
         let manager: MountManager
         if let rcClientFactory {
@@ -1754,6 +1755,72 @@ struct MountManagerTests {
         #expect(!FileManager.default.fileExists(atPath: marker.path))
 
         await manager.unmount(drive)
+    }
+
+    // MARK: - FUSE engine capability
+
+    @MainActor
+    @Test func fuseDriveMountsOverNFSWhenFuseEngineOff() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        var drive = makeDrive(fx, name: "Fuse Fallback")
+        drive.backend = .fuse
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            mountPath: drive.mountPath,
+            offersFuseEngine: false
+        )
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+
+        await manager.mount(drive)
+
+        let runtime = manager.runtime(for: drive.id)
+        #expect(runtime.phase == .mounted)
+        #expect(runtime.backend == .nfs)
+        let calls = fx.rcloneCalls().dropFirst()
+        #expect(calls.contains { $0.contains("serve nfs omremote:") })
+        #expect(!calls.contains { $0.contains("mount omremote:") })
+        #expect(store.drives.first { $0.id == drive.id }?.backend == .fuse)
+
+        await manager.unmount(drive)
+        #expect(manager.phase(for: drive.id) == .unmounted)
+    }
+
+    @MainActor
+    @Test func reconcileAtLaunchAdoptsFuseDriveAsNFSWhenFuseEngineOff() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let port = 47919
+        defer { URLProtocolStub.removeResponse(for: "http://127.0.0.1:\(port)/vfs/stats") }
+        var drive = makeDrive(fx, name: "Fuse Adopt")
+        drive.backend = .fuse
+        let (manager, _, store) = makeHarness(
+            fx,
+            mountPath: drive.mountPath,
+            extraScripts: [
+                "mount": mountTableScript(root: fx.root, entries: [("mounted-flag", normalized(drive.mountPath))]),
+                "pgrep": pgrepScript(lines: [
+                    "4000011 \(fx.root.path)/fake-bin/rclone --config \(fx.root.path)/rclone.conf nfsmount omremote: \(drive.mountPath) --volname Fuse Adopt --log-file \(fx.root.path)/logs/\(drive.id.uuidString).log",
+                ]),
+            ],
+            rcClientFactory: stubbedFactory,
+            offersFuseEngine: false
+        )
+        store.upsert(drive)
+        writeFlag(fx, "mounted-flag")
+        prepareAdoptionKit(fx, drive: drive, port: port)
+
+        await manager.reconcileAtLaunch()
+
+        let runtime = manager.runtime(for: drive.id)
+        #expect(runtime.phase == .mounted)
+        #expect(runtime.isExternal)
+        #expect(runtime.backend == .nfs)
+        #expect(store.drives.first { $0.id == drive.id }?.backend == .fuse)
+
+        await manager.unmount(drive)
+        #expect(RCCredentialStore.load(from: fx.root)[drive.id] == nil)
     }
 
     // MARK: - Folder refresh

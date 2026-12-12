@@ -68,6 +68,10 @@ struct BrandTests {
         #expect(Brand.bundledRclonePath == "Contents/MacOS/rclone")
     }
 
+    @Test func freeBuildOffersFuseEngine() {
+        #expect(Brand.offersFuseEngine == true)
+    }
+
     // MARK: Build-time parser contract
 
     /// scripts/brand.py reads Brand.swift at build time to stamp the
@@ -149,9 +153,10 @@ struct BrandTests {
             ("promptsForAdministrator", Brand.promptsForAdministrator),
             ("offersFuseInstaller", Brand.offersFuseInstaller),
             ("bundlesRclone", Brand.bundlesRclone),
+            ("offersFuseEngine", Brand.offersFuseEngine),
         ]
         let expectedDeclaredKeys = (expectedKeys + boolConstants.map(\.name)).sorted()
-        #expect(expectedDeclaredKeys.count == 25)
+        #expect(expectedDeclaredKeys.count == 26)
 
         // Verify every `static let` declared in Brand.swift is covered above.
         let brandSource = try String(contentsOf: brandFile, encoding: .utf8)
