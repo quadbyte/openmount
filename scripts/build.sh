@@ -36,6 +36,7 @@ SOURCES=(
     Sources/OpenMountCore/Services/MountManager.swift
     Sources/OpenMountCore/Services/NetworkMonitor.swift
     Sources/OpenMountCore/Services/LoginItemManager.swift
+    Sources/OpenMountCore/Services/AppUpdateMonitor.swift
     Sources/OpenMountCore/MenuBarController.swift
     Sources/OpenMountCore/Views/Components.swift
     Sources/OpenMountCore/Views/UIStrings.swift

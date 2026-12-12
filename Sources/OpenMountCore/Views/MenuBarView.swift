@@ -10,6 +10,7 @@ struct MenuBarView: View {
     @ObservedObject var store: ConfigStore
     @ObservedObject var mounts: MountManager
     @ObservedObject var dependencies: DependencyManager
+    @ObservedObject var appUpdate: AppUpdateMonitor
     /// Passed through to DriveRow (Fix sign-in flow). Read-only here.
     let oauth: OAuthService
     @Environment(\.openWindow) private var openWindow
@@ -21,11 +22,13 @@ struct MenuBarView: View {
     /// recorder).
     var onNewConnection: (() -> Void)?
 
+    @MainActor
     init(
         store: ConfigStore,
         mounts: MountManager,
         dependencies: DependencyManager,
         oauth: OAuthService,
+        appUpdate: AppUpdateMonitor? = nil,
         onEditDrive: ((CloudDrive) -> Void)? = nil,
         onNewConnection: (() -> Void)? = nil
     ) {
@@ -33,6 +36,7 @@ struct MenuBarView: View {
         self.mounts = mounts
         self.dependencies = dependencies
         self.oauth = oauth
+        self.appUpdate = appUpdate ?? AppUpdateMonitor()
         self.onEditDrive = onEditDrive
         self.onNewConnection = onNewConnection
     }
@@ -41,6 +45,9 @@ struct MenuBarView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if let version = appUpdate.installedUpdateVersion {
+                updateBanner(version: version)
+            }
             if case .failed(let message) = dependencies.rcloneState {
                 banner(icon: "exclamationmark.triangle", text: UIStrings.rcloneProblem(message), tint: .red)
             } else if !dependencies.rcloneState.isOK {
@@ -88,6 +95,23 @@ struct MenuBarView: View {
     }
 
     // MARK: Banners
+
+    private func updateBanner(version: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .foregroundColor(.accentColor)
+            Text(version.isEmpty ? UIStrings.updateInstalledGeneric : UIStrings.updateInstalled(version))
+                .font(.callout)
+            Spacer()
+            Button(UIStrings.restart) {
+                appUpdate.restartToApplyUpdate()
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.08))
+    }
 
     private var dependencyBanner: some View {
         HStack(spacing: 8) {

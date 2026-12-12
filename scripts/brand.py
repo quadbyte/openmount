@@ -6,6 +6,8 @@ Usage:
   brand.py stamp <Info.plist path>  stamp CFBundleDisplayName, CFBundleName,
                                     CFBundleExecutable, and CFBundleIdentifier
                                     from Brand.swift into the plist
+  brand.py build-number <semver>    compute a monotonic integer CFBundleVersion
+                                    (always >= 2, beating legacy 0.2.0's 1)
 
 Parses the strict `static let <name> = <literal>` format in
 Sources/OpenMountCore/Services/Brand.swift (that contract is asserted
@@ -45,10 +47,27 @@ def require(constants: dict, name: str):
     return constants[name]
 
 
+def build_number(version: str) -> int:
+    core = version.strip()
+    if core.startswith("v"):
+        core = core[1:]
+    core = re.split(r"[-+]", core, maxsplit=1)[0]
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", core)
+    if not match:
+        sys.exit(f"brand.py: invalid semver for build-number: {version!r}")
+    major, minor, patch = (int(group) for group in match.groups())
+    return max(2, major * 10000 + minor * 100 + patch)
+
+
 def main() -> None:
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     command, target = sys.argv[1], sys.argv[2]
+
+    if command == "build-number":
+        print(build_number(target))
+        return
+
     values = constants()
 
     if command == "value":

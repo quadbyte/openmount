@@ -32,6 +32,7 @@ CORE_SOURCES=(
     Sources/OpenMountCore/Services/MountManager.swift
     Sources/OpenMountCore/Services/NetworkMonitor.swift
     Sources/OpenMountCore/Services/LoginItemManager.swift
+    Sources/OpenMountCore/Services/AppUpdateMonitor.swift
     Sources/OpenMountCore/MenuBarController.swift
     Sources/OpenMountCore/Views/Components.swift
     Sources/OpenMountCore/Views/UIStrings.swift
@@ -72,6 +73,7 @@ TEST_SOURCES=(
     Tests/OpenMountTests/MountManagerSlowTests.swift
     Tests/OpenMountTests/LoginItemManagerTests.swift
     Tests/OpenMountTests/NetworkMonitorTests.swift
+    Tests/OpenMountTests/AppUpdateMonitorTests.swift
     Tests/OpenMountTests/ComponentsViewTests.swift
     Tests/OpenMountTests/MenuBarViewTests.swift
     Tests/OpenMountTests/OnboardingViewTests.swift

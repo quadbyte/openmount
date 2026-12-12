@@ -51,6 +51,8 @@ enum UIStrings {
     static let ejectAll = LocalizedStringKey("Eject All")
     static let addConnection = LocalizedStringKey("Add Connection")
     static let getStarted = LocalizedStringKey("Get Started")
+    static let restart = LocalizedStringKey("Restart")
+    static let updateInstalledGeneric = LocalizedStringKey("An updated version of \(Brand.appName) is installed")
     static let settings = LocalizedStringKey("Settings")
     static let quit = LocalizedStringKey("Quit")
     static let openInFinder = LocalizedStringKey("Open in Finder")
@@ -82,6 +84,10 @@ enum UIStrings {
 
     static func rcloneProblem(_ message: String) -> String {
         "rclone problem: \(message)"
+    }
+
+    static func updateInstalled(_ version: String) -> LocalizedStringKey {
+        "\(Brand.appName) \(version) is installed"
     }
 
     static func mountedRatio(_ mountedCount: Int, _ total: Int) -> LocalizedStringKey {

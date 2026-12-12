@@ -115,12 +115,17 @@ details" - unacceptable for a milestone.
 ### 2.4 Bump Info.plist
 
 ```bash
+BUILD_NUMBER="$(python3 scripts/brand.py build-number X.Y.Z)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString X.Y.Z" Packaging/Info.plist
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion X.Y.Z" Packaging/Info.plist
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" Packaging/Info.plist
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString X.Y.Z" Packaging/findersync/Info.plist
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" Packaging/findersync/Info.plist
 ```
 
-(Yes, the release workflow also stamps it. The committed version
-should not be three versions behind - it confuses local builds.)
+(Yes, the release workflow also stamps both plists. Monotonic integer
+`CFBundleVersion` via `scripts/brand.py build-number` guarantees Launch
+Services always prefers newer builds over legacy `CFBundleVersion = 1`
+copies.)
 
 ### 2.5 Audit the README
 
@@ -245,6 +250,9 @@ gh repo clone sulthonzh/homebrew-tap -- -q && cd homebrew-tap
 Edit `Casks/openmount.rb`:
 - Bump `version` to `X.Y.Z`
 - Replace `sha256` with the value from the release sidecar
+- Confirm `uninstall quit: "org.openmount.app"` is present (so Homebrew 7
+  quits the running app before replacing it, refreshes Launch Services,
+  and reopens the updated app automatically while mounts stay alive)
 - Remove `depends_on arch: :arm64` (the binary is universal)
 - Review the `caveats` text (version-specific notes if any)
 
@@ -286,6 +294,20 @@ file /Applications/OpenMount.app/Contents/MacOS/OpenMount
 ```
 
 **Expect**: `Mach-O universal binary with 2 architectures: [x86_64...] [arm64]`
+
+Verify the running process is executing the newly installed binary (not
+an unlinked pre-upgrade inode in RAM):
+
+```bash
+DISK_INODE=$(stat -f %i /Applications/OpenMount.app/Contents/MacOS/OpenMount)
+PID=$(pgrep -x OpenMount | head -1)
+lsof -p "$PID" | grep '/Applications/OpenMount.app/Contents/MacOS/OpenMount'
+echo "disk inode: $DISK_INODE"
+```
+
+**Expect**: the `NODE` column for the running `OpenMount` PID matches
+`DISK_INODE` (and `CFBundleVersion` in `Info.plist` matches
+`python3 scripts/brand.py build-number X.Y.Z`).
 
 ### 3.7 Cross-verify sha256
 
