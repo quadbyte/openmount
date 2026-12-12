@@ -100,8 +100,13 @@ run_gate() {
                     end="$range"
                     ;;
             esac
-            if [ -z "$path" ] || ! is_digits "$start" || ! is_digits "$end" \
-                || [ "$start" -lt 1 ] || [ "$end" -lt "$start" ]; then
+            if [ -z "$path" ] || ! is_digits "$start" || ! is_digits "$end"; then
+                echo "check-coverage: FAIL - invalid exclusion range: $spec" >&2
+                return 1
+            fi
+            start=$((10#$start))
+            end=$((10#$end))
+            if [ "$start" -lt 1 ] || [ "$end" -lt "$start" ]; then
                 echo "check-coverage: FAIL - invalid exclusion range: $spec" >&2
                 return 1
             fi
@@ -355,7 +360,20 @@ A.swift:20-10 inverted range
 EOF
     assert_case "invalid-range-fails" 1 "invalid exclusion range" "$tmp/6.lcov" "$tmp/9.excl"
 
-    echo "check-coverage self-test: OK (9 cases)"
+    # 10. leading-zero-range (guards bash 3.2 octal interpretation of 08/09)
+    cat > "$tmp/10.lcov" <<'EOF'
+SF:A.swift
+DA:8,0
+DA:9,1
+end_of_record
+EOF
+    cat > "$tmp/10.excl" <<'EOF'
+A.swift:08-09 leading-zero range
+EOF
+    assert_case "leading-zero-range-ok" 0 "check-coverage: OK" "$tmp/10.lcov" "$tmp/10.excl"
+    assert_case "leading-zero-range-summary" 0 "Exclusions: 1 entries, 2/55 range-lines" "$tmp/10.lcov" "$tmp/10.excl"
+
+    echo "check-coverage self-test: OK (10 cases)"
 }
 
 if [ "${1:-}" = "--self-test" ]; then

@@ -60,11 +60,12 @@ struct BrandTests {
     /// `static let <name> = <literal>` format, this fails before a
     /// mis-branded bundle can ship.
     @Test func brandScriptParsesTheSameValuesSwiftSees() async throws {
-        let script = URL(fileURLWithPath: #filePath)
+        let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // BrandTests.swift -> OpenMountTests
             .deletingLastPathComponent()   // -> Tests
             .deletingLastPathComponent()   // -> repo root
-            .appendingPathComponent("scripts/brand.py")
+        let script = repoRoot.appendingPathComponent("scripts/brand.py")
+        let brandFile = repoRoot.appendingPathComponent("Sources/OpenMountCore/Services/Brand.swift")
         #expect(FileManager.default.fileExists(atPath: script.path))
 
         let stringConstants: [(name: String, expected: String)] = [
@@ -86,5 +87,61 @@ struct BrandTests {
             let value = outcome.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
             #expect(value == pair.expected)
         }
+
+        let intConstants: [(name: String, expected: Int)] = [
+            ("defaultCacheMaxSizeGB", Brand.defaultCacheMaxSizeGB),
+            ("defaultCacheMaxAgeHours", Brand.defaultCacheMaxAgeHours),
+            ("defaultDirCacheTimeMinutes", Brand.defaultDirCacheTimeMinutes),
+            ("defaultReadChunkSizeMB", Brand.defaultReadChunkSizeMB),
+            ("defaultBufferSizeMB", Brand.defaultBufferSizeMB),
+            ("defaultNFSTimeoutSeconds", Brand.defaultNFSTimeoutSeconds),
+            ("defaultNFSRetrans", Brand.defaultNFSRetrans),
+            ("defaultWriteBackSeconds", Brand.defaultWriteBackSeconds),
+            ("defaultDrainDeadlineSeconds", Brand.defaultDrainDeadlineSeconds),
+            ("quitDrainDeadlineSeconds", Brand.quitDrainDeadlineSeconds),
+            ("defaultMountWaitSeconds", Brand.defaultMountWaitSeconds),
+        ]
+        for pair in intConstants {
+            let outcome = try await Shell.run(
+                "/usr/bin/python3", [script.path, "value", pair.name], timeout: 15)
+            #expect(outcome.succeeded)
+            let value = outcome.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            #expect(value == String(pair.expected))
+        }
+
+        let expectedKeys = (stringConstants.map(\.name) + intConstants.map(\.name)).sorted()
+        #expect(expectedKeys.count == 21)
+
+        // Verify brand.py parses the exact same key set (no silent drop or drift).
+        let inspectCode = """
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("brand", sys.argv[1])
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        print("\\n".join(sorted(mod.constants().keys())))
+        """
+        let keysOutcome = try await Shell.run(
+            "/usr/bin/python3", ["-c", inspectCode, script.path], timeout: 15)
+        #expect(keysOutcome.succeeded)
+        let parsedKeys = keysOutcome.stdout
+            .split(whereSeparator: \.isNewline)
+            .map(String.init)
+            .sorted()
+        #expect(parsedKeys == expectedKeys)
+
+        // Verify every `static let` declared in Brand.swift is covered above.
+        let brandSource = try String(contentsOf: brandFile, encoding: .utf8)
+        let declRegex = try NSRegularExpression(pattern: #"\bstatic\s+let\s+(\w+)\b"#)
+        var declaredKeys: [String] = []
+        for rawLine in brandSource.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("//") { continue }
+            let nsLine = trimmed as NSString
+            let range = NSRange(location: 0, length: nsLine.length)
+            for match in declRegex.matches(in: trimmed, range: range) {
+                declaredKeys.append(nsLine.substring(with: match.range(at: 1)))
+            }
+        }
+        #expect(declaredKeys.sorted() == expectedKeys)
     }
 }

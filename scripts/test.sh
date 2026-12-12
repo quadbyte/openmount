@@ -185,3 +185,9 @@ scripts/check-coverage.sh "$OUT/coverage.lcov"
 # The self-test first: a gate rule that goes blind must fail loudly.
 python3 scripts/check-ui-strings.py --self-test
 python3 scripts/check-ui-strings.py --quiet
+
+# Repo invariants: source-list parity (build/test/e2e), plain-ASCII
+# punctuation across tracked text files, and Pure-OSS guard in Sources/.
+# Self-test first so a broken check fails loudly.
+python3 scripts/check-repo-invariants.py --self-test
+python3 scripts/check-repo-invariants.py

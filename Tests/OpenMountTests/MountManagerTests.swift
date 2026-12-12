@@ -565,7 +565,7 @@ struct MountManagerTests {
     @Test func mountTerminatesAStillOwnedProcessBeforeRespawning() async throws {
         let fx = Fixtures()
         defer { fx.cleanup() }
-        var drive = makeDrive(fx)
+        let drive = makeDrive(fx)
         let (manager, rclone, store) = makeHarness(fx, mountPath: drive.mountPath)
         await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
         store.upsert(drive)
