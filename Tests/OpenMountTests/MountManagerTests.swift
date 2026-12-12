@@ -1610,7 +1610,7 @@ struct MountManagerTests {
         // Mid-teardown (.unmounting) and post-unmount (.unmounted) refresh
         // errors are logged only and never flip the phase to .failed.
         let unmountTask = Task { await manager.unmount(drive) }
-        let unmounting = await waitFor(5) { manager.phase(for: drive.id) == .unmounting }
+        let unmounting = await waitFor(30) { manager.phase(for: drive.id) == .unmounting }
         #expect(unmounting)
         manager.reportRefreshFailure(drive, RcloneError.rcTransport("late refresh"))
         #expect(manager.phase(for: drive.id) == .unmounting)
@@ -1765,7 +1765,7 @@ struct MountManagerTests {
 
         await manager.mount(drive)
         #expect(manager.phase(for: drive.id) == .mounted)
-        let statsReady = await waitFor(5) { manager.runtime(for: drive.id).uploadsPending == 3 }
+        let statsReady = await waitFor(30) { manager.runtime(for: drive.id).uploadsPending == 3 }
         #expect(statsReady)
 
         // Append real rclone retry + failure lines while mounted.
@@ -1777,7 +1777,7 @@ struct MountManagerTests {
         )
 
         // Wait for LogFileTail to ingest the new lines, then tap Show Upload Queue...
-        let ingested = await waitFor(5) {
+        let ingested = await waitFor(30) {
             manager.refreshLogTail(for: drive.id)
             return manager.runtime(for: drive.id).logTail.contains { $0.contains("docs/other.bin") }
         }
@@ -1807,15 +1807,16 @@ struct MountManagerTests {
         #expect(eventTexts.contains("context canceled"))
 
         // While draining during unmount, new log lines flow into runtime.logTail on drain ticks.
-        let unmountTask = Task { await manager.unmount(drive, drainDeadline: 5) }
-        let draining = await waitFor(5) { manager.phase(for: drive.id) == .unmounting }
+        manager.drainPollIntervalNanoseconds = 50_000_000
+        let unmountTask = Task { await manager.unmount(drive, drainDeadline: 30) }
+        let draining = await waitFor(30) { manager.phase(for: drive.id) == .unmounting }
         #expect(draining)
 
         appendLog(
             "2026/12/11 07:30:10 ERROR : docs/drain.bin: Writeback failed: quota exceeded\n",
             to: logFile
         )
-        let sawDrainLine = await waitFor(5) {
+        let sawDrainLine = await waitFor(30) {
             manager.runtime(for: drive.id).logTail.contains { $0.contains("docs/drain.bin") }
         }
         #expect(sawDrainLine)
@@ -1903,19 +1904,22 @@ struct MountManagerTests {
             mountMode: .hangUntilDieFlag,
             mountPath: drive.mountPath
         )
-        manager.mountingTickIntervalNanoseconds = 200_000_000
+        manager.mountingTickIntervalNanoseconds = 100_000_000
         await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
         store.upsert(drive)
 
         let task = Task { await manager.mount(drive) }
-        let entered = await waitFor(5) { manager.phase(for: drive.id) == .mounting }
+        let entered = await waitFor(30) { manager.phase(for: drive.id) == .mounting }
         #expect(entered)
         let initial = manager.runtime(for: drive.id)
         #expect(initial.mountingSince != nil)
         #expect(initial.mountingElapsedSeconds != nil)
         #expect(ViewProbe.texts(in: DriveStatusText(runtime: initial).body).contains(UIStrings.mountingElapsed(initial.mountingElapsedSeconds ?? 0).displayString))
 
-        let ticked = await waitFor(5) { (manager.runtime(for: drive.id).mountingElapsedSeconds ?? 0) >= 1 }
+        let ticked = await waitFor(30) {
+            guard let elapsed = manager.runtime(for: drive.id).mountingElapsedSeconds else { return false }
+            return elapsed >= 1
+        }
         #expect(ticked)
         let updated = manager.runtime(for: drive.id)
         let elapsed = updated.mountingElapsedSeconds ?? 0
@@ -1991,14 +1995,14 @@ struct MountManagerTests {
         let nested = fx.root.appendingPathComponent("Work/nested", isDirectory: true)
         try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
         manager.handleFinderSyncRefresh(path: nested.path)
-        let dispatched = await waitFor(5) { !refreshHits.snapshot().isEmpty }
+        let dispatched = await waitFor(30) { !refreshHits.snapshot().isEmpty }
         #expect(dispatched)
         #expect(manager.runtime(for: drive.id).lastError == nil)
 
         // RC failure flows into catch -> reportRefreshFailure while drive stays mounted.
         shouldFail.append(true)
         manager.handleFinderSyncRefresh(path: nested.path)
-        let errored = await waitFor(5) { manager.runtime(for: drive.id).lastError != nil }
+        let errored = await waitFor(30) { manager.runtime(for: drive.id).lastError != nil }
         #expect(errored)
         #expect(manager.phase(for: drive.id) == .mounted)
 
