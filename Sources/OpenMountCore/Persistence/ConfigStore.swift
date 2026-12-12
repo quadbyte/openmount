@@ -4,10 +4,12 @@ import Foundation
 
 /// App-level (non-drive) settings persisted next to the drive list.
 struct AppSettings: Codable, Equatable {
+    static let unmountAllOnQuitDefaultKey = CodingUserInfoKey(rawValue: "unmountAllOnQuitDefault")!
+
     /// Register the app as a login item (SMAppService).
     var launchAtLogin: Bool = false
-    /// Unmount every drive when the app quits (default: keep mounts alive).
-    var unmountAllOnQuit: Bool = false
+    /// Unmount every drive when the app quits (default: Brand.unmountAllOnQuitByDefault).
+    var unmountAllOnQuit: Bool = Brand.unmountAllOnQuitByDefault
     /// After wake / network recovery, remount login drives that died.
     var remountOnWake: Bool = true
     /// Show VFS cache usage per drive in the menu bar list.
@@ -15,12 +17,15 @@ struct AppSettings: Codable, Equatable {
     /// Preferred rclone binary path (user override).
     var preferredRclonePath: String?
 
-    init() {}
+    init(unmountAllOnQuit: Bool = Brand.unmountAllOnQuitByDefault) {
+        self.unmountAllOnQuit = unmountAllOnQuit
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaultUnmount = (decoder.userInfo[Self.unmountAllOnQuitDefaultKey] as? Bool) ?? Brand.unmountAllOnQuitByDefault
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
-        unmountAllOnQuit = try c.decodeIfPresent(Bool.self, forKey: .unmountAllOnQuit) ?? false
+        unmountAllOnQuit = try c.decodeIfPresent(Bool.self, forKey: .unmountAllOnQuit) ?? defaultUnmount
         remountOnWake = try c.decodeIfPresent(Bool.self, forKey: .remountOnWake) ?? true
         showCacheUsage = try c.decodeIfPresent(Bool.self, forKey: .showCacheUsage) ?? true
         preferredRclonePath = try c.decodeIfPresent(String.self, forKey: .preferredRclonePath)
@@ -64,11 +69,12 @@ enum MountPathKey {
 @MainActor
 final class ConfigStore: ObservableObject {
     @Published private(set) var drives: [CloudDrive] = []
-    @Published var settings = AppSettings() {
+    @Published var settings: AppSettings {
         didSet { persist() }
     }
 
     let directory: URL
+    let unmountAllOnQuitByDefault: Bool
     private var fileURL: URL { directory.appendingPathComponent("config.json") }
 
     /// Default: ~/Library/Application Support/<Brand.supportDirectoryName> (created, mode 700).
@@ -81,8 +87,13 @@ final class ConfigStore: ObservableObject {
         return dir
     }
 
-    init(directory: URL? = nil) {
+    init(
+        directory: URL? = nil,
+        unmountAllOnQuitByDefault: Bool = Brand.unmountAllOnQuitByDefault
+    ) {
         self.directory = directory ?? ConfigStore.defaultDirectory()
+        self.unmountAllOnQuitByDefault = unmountAllOnQuitByDefault
+        _settings = Published(initialValue: AppSettings(unmountAllOnQuit: unmountAllOnQuitByDefault))
     }
 
     // MARK: - Load / persist
@@ -97,7 +108,9 @@ final class ConfigStore: ObservableObject {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         do {
             let data = try Data(contentsOf: fileURL)
-            let decoded = try JSONDecoder().decode(Persisted.self, from: data)
+            let decoder = JSONDecoder()
+            decoder.userInfo[AppSettings.unmountAllOnQuitDefaultKey] = unmountAllOnQuitByDefault
+            let decoded = try decoder.decode(Persisted.self, from: data)
             if decoded.version > Persisted.currentVersion {
                 // Config written by a newer OpenMount: warn - unknown
                 // fields are ignored on load and would be dropped by

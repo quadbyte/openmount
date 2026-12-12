@@ -281,6 +281,7 @@ enum UIStrings {
     static let remountOnWake = LocalizedStringKey("Re-mount drives after wake / network recovery")
     static let unmountOnQuit = LocalizedStringKey("Unmount all drives when \(Brand.appName) quits")
     static let restartNote = LocalizedStringKey("By default mounts keep running when \(Brand.appName) quits (like external drives). At the next launch \(Brand.appName) adopts them again.")
+    static let restartNoteUnmountByDefault = LocalizedStringKey("By default \(Brand.appName) unmounts all drives when it quits. Turn this off to keep mounts running across restarts; at the next launch \(Brand.appName) adopts them again.")
     static let showCacheUsage = LocalizedStringKey("Show VFS cache usage in the drive list")
     static let menuBar = LocalizedStringKey("Menu bar")
     static let status = LocalizedStringKey("Status")
