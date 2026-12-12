@@ -98,4 +98,12 @@ enum Brand {
     /// starts appearing, and the old 30-second ceiling killed healthy
     /// recoveries mid-flight (issue #10 item 1).
     static let defaultMountWaitSeconds = 180
+
+    // MARK: - Fork capabilities
+
+    /// Whether the app may invoke the macOS administrator password dialog
+    /// (creating /Volumes mount points, adding the /etc/hosts alias, or
+    /// running the FUSE-T installer). Set to false in a fork that must
+    /// never request privilege escalation.
+    static let promptsForAdministrator = true
 }

@@ -62,6 +62,9 @@ final class MountManager: ObservableObject {
     /// timeout-rollback path pass 2 s so the suite does not burn the
     /// full 3 minutes waiting for a deliberate hang.
     var mountWaitTimeout: TimeInterval = TimeInterval(Brand.defaultMountWaitSeconds)
+    /// Whether privileged administrator prompts are allowed for /Volumes
+    /// mount points and the /etc/hosts alias. Overridable in tests.
+    var promptsForAdministrator: Bool = Brand.promptsForAdministrator
     /// Tick interval for updating mountingElapsedSeconds while mounting.
     var mountingTickIntervalNanoseconds: UInt64 = 1_000_000_000
     /// Poll interval between vfs/stats checks during unmount upload drain.
@@ -82,7 +85,10 @@ final class MountManager: ObservableObject {
         if let serverNameProvider {
             name = serverNameProvider()
         } else {
-            name = await ServerHostsAlias.ensure(osascriptPath: rclone.binaries.osascript)
+            name = await ServerHostsAlias.ensure(
+                osascriptPath: rclone.binaries.osascript,
+                promptsAllowed: promptsForAdministrator
+            )
         }
         cachedServerName = name
         return name
@@ -891,7 +897,7 @@ final class MountManager: ObservableObject {
     /// first mount of each drive shows ONE administrator password dialog
     /// (mkdir + chown). The directory is kept after unmount so the prompt
     /// never repeats.
-    private func ensureMountPoint(at path: String) async throws {
+    func ensureMountPoint(at path: String) async throws {
         let fm = FileManager.default
         if fm.fileExists(atPath: path) {
             var isDirectory: ObjCBool = false
@@ -911,7 +917,11 @@ final class MountManager: ObservableObject {
             // Fall through to the privileged path (typical for /Volumes).
         }
         let command = "mkdir -p \(PrivilegedRunner.shEscaped(path)) && chown \(PrivilegedRunner.shEscaped(NSUserName())) \(PrivilegedRunner.shEscaped(path))"
-        try await PrivilegedRunner.run(command, osascriptPath: rclone.binaries.osascript)
+        try await PrivilegedRunner.run(
+            command,
+            osascriptPath: rclone.binaries.osascript,
+            promptsAllowed: promptsForAdministrator
+        )
         guard fm.fileExists(atPath: path) else {
             throw RcloneError.unexpectedMountState("The mount point at \(path) could not be created.")
         }
@@ -1117,7 +1127,11 @@ enum ServerHostsAlias {
 
     /// Ensures the alias exists (one privileged append; declining or
     /// failing falls back gracefully) and returns the name to mount with.
-    static func ensure(osascriptPath: String, hostsPath: String = hostsPath) async -> String {
+    static func ensure(
+        osascriptPath: String,
+        hostsPath: String = hostsPath,
+        promptsAllowed: Bool = Brand.promptsForAdministrator
+    ) async -> String {
         if present(hostsPath: hostsPath) { return alias }
         let line = "127.0.0.1\t\(alias)"
         // printf's \n ESCAPE (two characters), never a raw newline: a
@@ -1128,7 +1142,11 @@ enum ServerHostsAlias {
             + " >> "
             + PrivilegedRunner.shEscaped(hostsPath)
         do {
-            try await PrivilegedRunner.run(command, osascriptPath: osascriptPath)
+            try await PrivilegedRunner.run(
+                command,
+                osascriptPath: osascriptPath,
+                promptsAllowed: promptsAllowed
+            )
         } catch {
             Log.mount.info(
                 "The \(alias, privacy: .public) hosts alias was not added (\(error.localizedDescription, privacy: .public)); mounting as localhost"

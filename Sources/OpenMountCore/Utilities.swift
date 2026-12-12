@@ -146,12 +146,15 @@ enum SizeFormatter {
 
 enum PrivilegedError: LocalizedError, Equatable {
     case cancelled
+    case notAllowed
     case failed(exitCode: Int32, message: String)
 
     var errorDescription: String? {
         switch self {
         case .cancelled:
             return "Administrator authorization was cancelled."
+        case .notAllowed:
+            return "Administrator prompts are disabled in this build."
         case .failed(let exitCode, let message):
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             return "Privileged command failed (exit \(exitCode)): \(trimmed.isEmpty ? "unknown error" : trimmed)"
@@ -170,7 +173,14 @@ enum PrivilegedError: LocalizedError, Equatable {
 /// each path/user argument). Wrapping the whole command in shEscaped would
 /// make sh parse it as a single giant program name.
 enum PrivilegedRunner {
-    static func run(_ command: String, osascriptPath: String = "/usr/bin/osascript") async throws {
+    static func run(
+        _ command: String,
+        osascriptPath: String = "/usr/bin/osascript",
+        promptsAllowed: Bool = Brand.promptsForAdministrator
+    ) async throws {
+        guard promptsAllowed else {
+            throw PrivilegedError.notAllowed
+        }
         let escaped = appleScriptLiteral(from: command)
         let script = "do shell script \(escaped) with administrator privileges"
         let outcome = try await Shell.run(osascriptPath, ["-e", script], timeout: 600)
