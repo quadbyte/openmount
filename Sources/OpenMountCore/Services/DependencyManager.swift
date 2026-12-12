@@ -3,13 +3,14 @@
 import Foundation
 import CryptoKit
 
-enum DependencyError: LocalizedError {
+enum DependencyError: LocalizedError, Equatable {
     case brewNotFound
     case downloadFailed(String)
     case checksumMismatch(expected: String, actual: String)
     case installFailed(String)
     case noPkgAsset
     case notManagedBinary
+    case installerDisabled
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +26,8 @@ enum DependencyError: LocalizedError {
             return "No installer package found in the latest FUSE-T release."
         case .notManagedBinary:
             return "Updates are only supported for the rclone binary managed by \(Brand.appName) (in Application Support)."
+        case .installerDisabled:
+            return "Installing FUSE-T is disabled in this build of \(Brand.appName)."
         }
     }
 }
@@ -73,6 +76,10 @@ final class DependencyManager: ObservableObject {
     /// FUSE-T. Defaults to Brand.promptsForAdministrator; injectable in tests.
     let promptsForAdministrator: Bool
 
+    /// Whether this build offers to download and install FUSE-T.
+    /// Defaults to Brand.offersFuseInstaller; injectable in tests.
+    let offersFuseInstaller: Bool
+
     /// Homebrew PATH used when we invoke brew (GUI apps see a minimal PATH).
     static let homebrewPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -84,13 +91,15 @@ final class DependencyManager: ObservableObject {
         directory: URL? = nil,
         binaries: SystemBinaries = .live,
         session: URLSession = .shared,
-        promptsForAdministrator: Bool = Brand.promptsForAdministrator
+        promptsForAdministrator: Bool = Brand.promptsForAdministrator,
+        offersFuseInstaller: Bool = Brand.offersFuseInstaller
     ) {
         let base = directory ?? ConfigStore.defaultDirectory()
         managedBinDirectory = base.appendingPathComponent("bin", isDirectory: true)
         self.binaries = binaries
         self.session = session
         self.promptsForAdministrator = promptsForAdministrator
+        self.offersFuseInstaller = offersFuseInstaller
     }
 
     var rcloneURL: URL? {
@@ -320,6 +329,9 @@ final class DependencyManager: ObservableObject {
     // MARK: - FUSE-T installation
 
     func installFuseT() async throws {
+        guard offersFuseInstaller else {
+            throw DependencyError.installerDisabled
+        }
         guard promptsForAdministrator else {
             throw PrivilegedError.notAllowed
         }

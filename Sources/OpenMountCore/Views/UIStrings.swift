@@ -309,6 +309,7 @@ enum UIStrings {
     static let fuseTCredit = LocalizedStringKey("FUSE-T")
     static let fuseTGitHub = LocalizedStringKey("github.com/macos-fuse-t/fuse-t")
     static let fuseTLicenseNote = LocalizedStringKey("FUSE-T is free for personal use; a commercial license applies when embedding it in a product. \(Brand.appName) only installs it as a system component and drives rclone's own FUSE integration.")
+    static let fuseTDetectOnlyLicenseNote = LocalizedStringKey("FUSE-T is free for personal use; a commercial license applies when embedding it in a product. \(Brand.appName) never installs FUSE-T; it only detects an existing installation and drives rclone's own FUSE integration.")
     static let fuseTName = "FUSE-T (kext-less)"
     static let macFUSEName = "macFUSE (kext)"
     static let rcloneInstalledMessage = "rclone installed."
@@ -317,6 +318,7 @@ enum UIStrings {
     static func fuseTInstallNote(_ command: String) -> LocalizedStringKey {
         "The NFS engine works without either. FUSE-T install: \(command)"
     }
+    static let fuseBackendsNote = LocalizedStringKey("The NFS engine works without either.")
     static func rcloneVersion(_ version: String) -> LocalizedStringKey {
         "rclone \(version.isEmpty ? "installed" : "v\(version)")"
     }

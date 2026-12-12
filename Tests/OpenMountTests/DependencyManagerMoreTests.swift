@@ -86,6 +86,13 @@ struct DependencyManagerMoreTests {
         )
     }
 
+    @Test func fuseInstallerErrorDescription() {
+        #expect(
+            DependencyError.installerDisabled.errorDescription
+                == "Installing FUSE-T is disabled in this build of \(Brand.appName)."
+        )
+    }
+
     @MainActor
     @Test func stateIsOKOnlyForTheOKCase() {
         #expect(DependencyManager.State.ok(path: "/x", version: "1").isOK)
@@ -637,9 +644,89 @@ struct DependencyManagerMoreTests {
         #expect(!FileManager.default.fileExists(atPath: marker.path))
         #expect(manager.fuseTState == before)
     }
+
+    @MainActor
+    @Test func fuseInstallerOpenByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let manager = DependencyManager(directory: fx.root, binaries: fx.fakeBinaries([:]))
+        #expect(manager.offersFuseInstaller == Brand.offersFuseInstaller)
+    }
+
+    @MainActor
+    @Test func fuseInstallerRefusedWhenOff() async {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        FuseInstallerDisabledCountingURLProtocol.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FuseInstallerDisabledCountingURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let marker = fx.root.appendingPathComponent("osascript-ran")
+        let scripts = [
+            "osascript": "#!/bin/bash\ntouch \"\(marker.path)\"\nexit 0\n",
+        ]
+        let manager = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries(scripts),
+            session: session,
+            offersFuseInstaller: false
+        )
+        let before = manager.fuseTState
+
+        await #expect(throws: DependencyError.installerDisabled) {
+            try await manager.installFuseT()
+        }
+        #expect(FuseInstallerDisabledCountingURLProtocol.requestCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+        #expect(manager.fuseTState == before)
+
+        // Even when administrator prompts are also disabled, installerDisabled wins.
+        let bothOff = DependencyManager(
+            directory: fx.root,
+            binaries: fx.fakeBinaries(scripts),
+            session: session,
+            promptsForAdministrator: false,
+            offersFuseInstaller: false
+        )
+        await #expect(throws: DependencyError.installerDisabled) {
+            try await bothOff.installFuseT()
+        }
+        #expect(FuseInstallerDisabledCountingURLProtocol.requestCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+    }
 }
 
 private final class DisallowedInstallCountingURLProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private static var count = 0
+
+    static var requestCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    static func reset() {
+        lock.lock()
+        count = 0
+        lock.unlock()
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.count += 1
+        Self.lock.unlock()
+        client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+    }
+
+    override func stopLoading() {}
+}
+
+private final class FuseInstallerDisabledCountingURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var count = 0
 
