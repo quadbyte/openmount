@@ -66,6 +66,9 @@ final class MountManager: ObservableObject {
     var mountingTickIntervalNanoseconds: UInt64 = 1_000_000_000
     /// Poll interval between vfs/stats checks during unmount upload drain.
     var drainPollIntervalNanoseconds: UInt64 = 1_000_000_000
+    /// Stats-poller wake interval. Injectable so tests can prove the
+    /// poller's lifecycle (busy-unmount restore) without waiting 20 s.
+    var statsPollIntervalNanoseconds: UInt64 = 20_000_000_000
     /// The server name for NFS mount specs: "OpenMount" when the hosts
     /// alias is (or becomes) available, "localhost" otherwise. Resolved
     /// once per app session - the alias ensure shows at most one admin
@@ -169,6 +172,14 @@ final class MountManager: ObservableObject {
             $0.mountingElapsedSeconds = 0
             $0.logTail = []
             $0.lastError = nil
+            // A remount must not render the previous session's last
+            // observations: without this, a mount lost to sleep or a
+            // network change carries its dead cache figure and pending
+            // count onto the freshly mounted row (persisting while the
+            // new mount's RC transport is down). The poller's immediate
+            // first tick re-populates them with live values.
+            $0.cacheBytes = nil
+            $0.uploadsPending = nil
         }
         logBuffers[id] = RingBuffer()
         installMountingTimer(for: id, since: started)
@@ -389,6 +400,18 @@ final class MountManager: ObservableObject {
                         $0.phase = .mounted
                         $0.lastError = error.localizedDescription
                     }
+                    // The unmount attempt moved the drive through
+                    // .unmounting, which the stats poller treats as
+                    // terminal (it exits on any non-mounted phase, and
+                    // the drain deadline alone outlives its wake
+                    // interval). The drive is still live: reinstall the
+                    // poller or the pending count, the queue sheet, and
+                    // the cache figure freeze for the rest of the
+                    // session. Cancelling first covers the fast-busy
+                    // case where the old task never woke and is still
+                    // running.
+                    statsPollers[id]?.cancel()
+                    installStatsPoller(for: drive)
                 } else {
                     _ = try? await rclone.unmountVolume(at: drive.mountPath, force: true)
                     cleanupAfterUnmount(drive)
@@ -754,6 +777,7 @@ final class MountManager: ObservableObject {
                     updateRuntime(drive.id) {
                         $0.phase = .mounted
                         $0.pid = pid
+                        $0.backend = drive.backend.resolved
                         $0.isExternal = true
                         $0.startedAt = Date()
                         $0.rcPort = port
@@ -945,6 +969,7 @@ final class MountManager: ObservableObject {
         let id = drive.id
         guard let port = runtime(for: id).rcPort, let creds = rcCredentials[id],
               let client = rcClientFactory(port, creds) else { return }
+        let pollInterval = statsPollIntervalNanoseconds
         statsPollers[id] = Task { [weak self] in
             // First tick immediately: the cache usage is shown as soon
             // as the drive mounts, not 20 s later.
@@ -953,7 +978,7 @@ final class MountManager: ObservableObject {
                 if first {
                     first = false
                 } else {
-                    try? await Task.sleep(nanoseconds: 20_000_000_000)
+                    try? await Task.sleep(nanoseconds: pollInterval)
                 }
                 guard let self, self.phase(for: id) == .mounted else { return }
                 if let stats = await client.stats() {
