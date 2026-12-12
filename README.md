@@ -68,7 +68,7 @@
 
 | | OpenMount | Mountain Duck | ExpanDrive | CloudMounter |
 |---|---|---|---|---|
-| Price | **Free** | $49 + paid upgrades | Free (limited) | $29-74 |
+| Price | **Free** | $5.99/mo or $59.99/yr (App Store); $49 + paid upgrades (website) | Free for personal use; $29/mo for teams | $29-74 |
 | Drives | **Unlimited** | Unlimited | ✓ | Limited |
 | Providers | **5 wizard (30+ services via S3); 56 more in rclone itself** | ~12 | ~15 | ~12 |
 | Multi-account per provider | **✓** | ✗ | ✗ | ✗ |
@@ -84,7 +84,8 @@
 
 *Honest methodology: "-" means not documented by the vendor, not
 "doesn't exist." "✗" means the vendor's own documentation says the
-feature is absent. Prices checked November 2026.*
+feature is absent. Prices checked against the vendors' own pages on
+2026-12-12; the other rows in November 2026.*
 
 ## Mount engines
 
