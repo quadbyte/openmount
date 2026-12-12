@@ -807,6 +807,144 @@ struct MountManagerTests {
     }
 
     @MainActor
+    @Test func busyUnmountRestoresTheStatsPollerOnTheStillMountedDrive() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let port = 49301
+        let prefix = "http://127.0.0.1:\(port)"
+        // Mutable pending count, read by the stats handler.
+        let pending = LockedArray<Int>()
+        pending.append(1)
+        RecordingURLProtocol.setHandler(forPrefix: prefix) { request, _ in
+            if request.url?.path == "/vfs/stats" {
+                let n = pending.snapshot().last ?? 0
+                return (200, #"{"diskCache":{"uploadsQueued":\#(n),"bytesUsed":100}}"#)
+            }
+            if request.url?.path == "/core/quit" {
+                return (200, "{}")
+            }
+            return (500, "unexpected \(request.url?.path ?? "")")
+        }
+        defer { RecordingURLProtocol.removeHandler(forPrefix: prefix) }
+
+        let session = RecordingURLProtocol.session()
+        let drive = makeDrive(fx, name: "Busy Stats")
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            rcPort: port,
+            mountPath: drive.mountPath,
+            diskutil: .succeedsButKeepsFlags,
+            rcClientFactory: { port, creds in
+                RcloneRCClient(port: port, credentials: creds, session: session)
+            }
+        )
+        manager.statsPollIntervalNanoseconds = 50_000_000
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+
+        await manager.mount(drive)
+        #expect(manager.phase(for: drive.id) == .mounted)
+        // The poller's first tick is immediate: the count is visible.
+        await waitFor { manager.runtime(for: drive.id).uploadsPending == 1 }
+
+        // Hold the drain (.unmounting with pending=1) long enough that
+        // the fast poller (50 ms) wakes inside the non-mounted phase and
+        // exits - that is the production defect path: any unmount
+        // attempt parks the phase in .unmounting, which the poller
+        // treats as terminal.
+        let unmountTask = Task { await manager.unmount(drive, drainDeadline: 10) }
+        await waitFor { manager.phase(for: drive.id) == .unmounting }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        // Release the drain; the unmount proceeds and fails busy (the
+        // fake mount table keeps its flags).
+        pending.removeAll()
+        pending.append(0)
+        await unmountTask.value
+        #expect(manager.phase(for: drive.id) == .mounted)
+        #expect(manager.runtime(for: drive.id).lastError?.contains("is busy") == true)
+
+        // The restored drive must poll again: the count moves to the
+        // new value (the reinstalled poller's first tick is immediate).
+        // Without the busy-restore reinstall this stays nil for the
+        // rest of the session: the unmount nil'd it and no poller runs.
+        pending.removeAll()
+        pending.append(2)
+        let restored = await waitFor(5) { manager.runtime(for: drive.id).uploadsPending == 2 }
+        #expect(restored)
+        releaseFakeMount(fx)
+    }
+
+    @MainActor
+    @Test func remountAfterMountLossClearsTheDeadSessionsStatsObservations() async throws {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let port = 49302
+        let prefix = "http://127.0.0.1:\(port)"
+        // Stats succeed for the original mount, fail after the loss (a
+        // down transport means nothing re-populates the fields).
+        let statsUp = LockedArray<Bool>()
+        statsUp.append(true)
+        RecordingURLProtocol.setHandler(forPrefix: prefix) { request, _ in
+            if request.url?.path == "/vfs/stats" {
+                if statsUp.snapshot().last ?? false {
+                    return (200, #"{"diskCache":{"bytesUsed":100}}"#)
+                }
+                return (500, "stats down")
+            }
+            if request.url?.path == "/core/quit" {
+                return (200, "{}")
+            }
+            return (500, "unexpected \(request.url?.path ?? "")")
+        }
+        defer { RecordingURLProtocol.removeHandler(forPrefix: prefix) }
+
+        let session = RecordingURLProtocol.session()
+        let drive = makeDrive(fx, name: "Stale Stats")
+        let (manager, rclone, store) = makeHarness(
+            fx,
+            mountMode: .cooperativeWithStaleTrap,
+            rcPort: port,
+            mountPath: drive.mountPath,
+            extraScripts: ["mount": mountTableScript(root: fx.root, entries: [
+                ("mounted-Stale Stats", normalized(drive.mountPath)),
+                ("stale-flag", normalized(drive.mountPath)),
+            ])],
+            rcClientFactory: { port, creds in
+                RcloneRCClient(port: port, credentials: creds, session: session)
+            }
+        )
+        await rclone.updateBinary(fx.root.appendingPathComponent("fake-bin/rclone"))
+        store.upsert(drive)
+
+        await manager.mount(drive)
+        #expect(manager.phase(for: drive.id) == .mounted)
+        await waitFor { manager.runtime(for: drive.id).cacheBytes == 100 }
+        let firstPid = manager.runtime(for: drive.id).pid
+
+        // The mount dies during "sleep" (the stale trap keeps the table
+        // entry; the health check force-cleans and remounts). The RC
+        // transport is down on the remount: without a mount-start clear
+        // the dead session's cache figure renders on the fresh mount -
+        // the health-check reset clears only phase/pid/rcPort.
+        removeFlag(fx, "mounted-Stale Stats")
+        statsUp.removeAll()
+        statsUp.append(false)
+        manager.handleNetworkChange(online: true)
+
+        let remounted = await waitFor(15) {
+            let pid = manager.runtime(for: drive.id).pid
+            return firstPid != nil && pid != nil && pid != firstPid
+        }
+        #expect(remounted)
+        let mountedAgain = await waitFor(10) { manager.phase(for: drive.id) == .mounted }
+        #expect(mountedAgain)
+        #expect(manager.runtime(for: drive.id).cacheBytes == nil)
+        #expect(manager.runtime(for: drive.id).uploadsPending == nil)
+
+        await manager.unmount(drive)
+    }
+
+    @MainActor
     @Test func unmountWithDeadProcessCleansTheStaleEntryAndFails() async throws {
         let fx = Fixtures()
         defer { fx.cleanup() }
@@ -1109,6 +1247,10 @@ struct MountManagerTests {
         #expect(runtime.isExternal)
         #expect(runtime.startedAt != nil)
         #expect(runtime.rcPort == port)
+        // Adoption must set the backend like a spawned mount does: the
+        // engine tag renders from it and refreshFolder's NFS branch
+        // reads it (the NFS parent-refresh leg).
+        #expect(runtime.backend == drive.backend.resolved)
 
         await manager.unmount(drive)
         #expect(RCCredentialStore.load(from: fx.root)[drive.id] == nil)

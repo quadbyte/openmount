@@ -367,7 +367,11 @@ struct DriveRow: View {
     }
 
     func makeErrorLogSheet() -> LogSheet {
-        LogSheet(drive: drive, runtime: runtime, mounts: mounts)
+        // Live runtime, aligned with makeQueueSheet: the sheet tracks
+        // the manager's state instead of the row's render-time snapshot
+        // (defensive against the failure phase ever gaining a cadence).
+        let live = mounts.runtime(for: drive.id)
+        return LogSheet(drive: drive, runtime: live.phase == .unmounted ? runtime : live, mounts: mounts)
     }
 
     func makeQueueSheet() -> QueueSheet {
