@@ -158,6 +158,7 @@ enum UIStrings {
     static let customMountPath = "Custom mount path"
     static let customPathPlaceholder = LocalizedStringKey("/Users/you/mounts/drive")
     static let customMountPathFootnote = "Leave off to mount under /Volumes (first mount asks for your Mac password once)."
+    static let customMountPathContainerFootnote = "Leave off to mount in the app's Volumes folder. Custom paths must be inside that folder."
     static let mountEngine = "Mount engine"
     static let readOnlyMount = LocalizedStringKey("Read-only mount")
     static let mountAtLogin = LocalizedStringKey("Mount automatically when \(Brand.appName) starts")

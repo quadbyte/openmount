@@ -128,4 +128,9 @@ enum Brand {
     /// user turns the preference off. Set to true in a fork where mounts
     /// should stop on quit by default.
     static let unmountAllOnQuitByDefault = false
+
+    /// Whether default mount points live inside the app's support folder
+    /// instead of /Volumes, and custom paths are restricted to that root.
+    /// Set to true in a fork that must not create mount points under /Volumes.
+    static let mountPointsInAppContainer = false
 }

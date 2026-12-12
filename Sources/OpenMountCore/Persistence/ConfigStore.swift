@@ -75,6 +75,8 @@ final class ConfigStore: ObservableObject {
 
     let directory: URL
     let unmountAllOnQuitByDefault: Bool
+    static let systemVolumesFolder = "/Volumes"
+    let mountPointsInAppContainer: Bool
     private var fileURL: URL { directory.appendingPathComponent("config.json") }
 
     /// Default: ~/Library/Application Support/<Brand.supportDirectoryName> (created, mode 700).
@@ -89,10 +91,12 @@ final class ConfigStore: ObservableObject {
 
     init(
         directory: URL? = nil,
-        unmountAllOnQuitByDefault: Bool = Brand.unmountAllOnQuitByDefault
+        unmountAllOnQuitByDefault: Bool = Brand.unmountAllOnQuitByDefault,
+        mountPointsInAppContainer: Bool = Brand.mountPointsInAppContainer
     ) {
         self.directory = directory ?? ConfigStore.defaultDirectory()
         self.unmountAllOnQuitByDefault = unmountAllOnQuitByDefault
+        self.mountPointsInAppContainer = mountPointsInAppContainer
         _settings = Published(initialValue: AppSettings(unmountAllOnQuit: unmountAllOnQuitByDefault))
     }
 
@@ -222,6 +226,51 @@ final class ConfigStore: ObservableObject {
             counter += 1
         }
         return candidate
+    }
+
+    // MARK: - Mount paths
+
+    var defaultMountRoot: String {
+        mountPointsInAppContainer
+            ? directory.appendingPathComponent("Volumes").path
+            : Self.systemVolumesFolder
+    }
+
+    func defaultMountPath(forVolumeName volumeName: String) -> String {
+        URL(fileURLWithPath: defaultMountRoot).appendingPathComponent(volumeName).path
+    }
+
+    func isInsideDefaultMountRoot(_ path: String) -> Bool {
+        let trimmed = path.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("/") else { return false }
+        let candidate = Self.canonicalizePath(trimmed)
+        let root = Self.canonicalizePath(defaultMountRoot)
+        return candidate.hasPrefix(root + "/")
+    }
+
+    func resolvedMountPath(volumeName: String, custom: String?) -> String {
+        let trimmed = custom?.trimmingCharacters(in: .whitespaces) ?? ""
+        guard !trimmed.isEmpty else {
+            return defaultMountPath(forVolumeName: volumeName)
+        }
+        if mountPointsInAppContainer, !isInsideDefaultMountRoot(trimmed) {
+            return defaultMountPath(forVolumeName: volumeName)
+        }
+        return trimmed
+    }
+
+    private static func canonicalizePath(_ path: String) -> String {
+        var url = URL(fileURLWithPath: path).standardizedFileURL
+        var tail: [String] = []
+        while !FileManager.default.fileExists(atPath: url.path) {
+            tail.append(url.lastPathComponent)
+            url = url.deletingLastPathComponent()
+        }
+        let resolvedBase = RcloneService.normalizeMountPath(url.path)
+        let full = tail.reversed().reduce(URL(fileURLWithPath: resolvedBase)) {
+            $0.appendingPathComponent($1)
+        }
+        return full.path.precomposedStringWithCanonicalMapping.lowercased()
     }
 
     // MARK: - Accounts (remotes shared by several drives)
