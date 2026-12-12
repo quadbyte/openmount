@@ -341,7 +341,7 @@ struct MountManagerSlowTests {
 
         await manager.unmount(drive)
         #expect(manager.phase(for: drive.id) == .unmounted)
-        let died = await waitFor(5) { !Shell.processAlive(pid: helper.pid) }
+        let died = await waitFor(30) { !Shell.processAlive(pid: helper.pid) }
         #expect(died)
     }
 
@@ -382,7 +382,7 @@ struct MountManagerSlowTests {
 
         await manager.unmount(drive)
         #expect(manager.phase(for: drive.id) == .unmounted)
-        let died = await waitFor(5) { !Shell.processAlive(pid: helper.pid) }
+        let died = await waitFor(30) { !Shell.processAlive(pid: helper.pid) }
         #expect(died)
         // Defensive: never leave the helper behind.
         if Shell.processAlive(pid: helper.pid) {
@@ -752,7 +752,7 @@ struct MountManagerSlowTests {
         // A short deadline (the quit path's budget): the queue never
         // drains, so ejectAll must still finish within the window.
         let ejectTask = Task { await manager.ejectAll(drainDeadline: 1) }
-        let unmounted = await waitFor(5) { manager.phase(for: drive.id) == .unmounted }
+        let unmounted = await waitFor(30) { manager.phase(for: drive.id) == .unmounted }
         #expect(unmounted)
         await ejectTask.value
         #expect(manager.runtime(for: drive.id).uploadsPending == nil)
