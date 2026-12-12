@@ -345,6 +345,56 @@ struct SettingsViewTests {
         #expect(world.store.settings.showCacheUsage == true)
     }
 
+    @Test func generalTabShowsKeepRunningFooterByDefault() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let view = GeneralSettingsTab(
+            store: world.store,
+            loginItem: makeLoginItem(),
+            mounts: world.mounts
+        )
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.restartNote.displayString))
+        #expect(!texts.contains(UIStrings.restartNoteUnmountByDefault.displayString))
+        #expect(world.store.unmountAllOnQuitByDefault == false)
+        #expect(world.store.settings.unmountAllOnQuit == false)
+    }
+
+    @Test func generalTabShowsUnmountByDefaultFooterWhenEnabled() {
+        let fx = Fixtures()
+        defer { fx.cleanup() }
+        let world = makeWorld(fx)
+        let store = ConfigStore(directory: fx.root, unmountAllOnQuitByDefault: true)
+        #expect(store.settings.unmountAllOnQuit == true)
+
+        let view = GeneralSettingsTab(
+            store: store,
+            loginItem: makeLoginItem(),
+            mounts: world.mounts
+        )
+        let texts = allTexts(in: view.body)
+        #expect(texts.contains(UIStrings.unmountOnQuit.displayString))
+        #expect(texts.contains(UIStrings.restartNoteUnmountByDefault.displayString))
+        #expect(!texts.contains(UIStrings.restartNote.displayString))
+
+        let settingsView = SettingsView(
+            store: store,
+            dependencies: world.dependencies,
+            mounts: world.mounts,
+            loginItem: makeLoginItem(),
+            rclone: world.rclone
+        )
+        let generalTabs = ViewProbe.findAll(settingsView.body, of: GeneralSettingsTab.self)
+        #expect(generalTabs.count == 1)
+        #expect(generalTabs.first?.store.unmountAllOnQuitByDefault == true)
+        if let forwarded = generalTabs.first {
+            let forwardedTexts = allTexts(in: forwarded.body)
+            #expect(forwardedTexts.contains(UIStrings.restartNoteUnmountByDefault.displayString))
+            #expect(!forwardedTexts.contains(UIStrings.restartNote.displayString))
+        }
+    }
+
     @Test func generalTabLoginErrorAndLoginItemToggleMutateTheFakeService() async {
         let fx = Fixtures()
         defer { fx.cleanup() }

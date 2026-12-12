@@ -72,6 +72,10 @@ struct BrandTests {
         #expect(Brand.offersFuseEngine == true)
     }
 
+    @Test func freeBuildKeepsMountsAliveOnQuitByDefault() {
+        #expect(Brand.unmountAllOnQuitByDefault == false)
+    }
+
     // MARK: Build-time parser contract
 
     /// scripts/brand.py reads Brand.swift at build time to stamp the
@@ -154,9 +158,10 @@ struct BrandTests {
             ("offersFuseInstaller", Brand.offersFuseInstaller),
             ("bundlesRclone", Brand.bundlesRclone),
             ("offersFuseEngine", Brand.offersFuseEngine),
+            ("unmountAllOnQuitByDefault", Brand.unmountAllOnQuitByDefault),
         ]
         let expectedDeclaredKeys = (expectedKeys + boolConstants.map(\.name)).sorted()
-        #expect(expectedDeclaredKeys.count == 26)
+        #expect(expectedDeclaredKeys.count == 27)
 
         // Verify every `static let` declared in Brand.swift is covered above.
         let brandSource = try String(contentsOf: brandFile, encoding: .utf8)

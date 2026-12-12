@@ -342,4 +342,52 @@ final class ConfigStoreTests {
         #expect(accounts.map(\.title) == ["Google Drive", "Personal"]) // ui-strings:allow - fixture data, not app copy
         #expect(accounts.map(\.firstDriveName) == ["Google Drive", "Personal"]) // ui-strings:allow - fixture data, not app copy
     }
+
+    // MARK: - Unmount on quit default capability
+
+    @Test func unmountOnQuitDefaultTrueAppliesBeforeLoadAndOnMissingFileOrKey() throws {
+        let dir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fileURL = dir.appendingPathComponent("config.json")
+
+        let store = ConfigStore(directory: dir, unmountAllOnQuitByDefault: true)
+        #expect(store.unmountAllOnQuitByDefault == true)
+        #expect(store.settings.unmountAllOnQuit == true)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+
+        store.load()
+        #expect(store.settings.unmountAllOnQuit == true)
+
+        try Data(#"{"version":1,"drives":[],"settings":{}}"#.utf8).write(to: fileURL)
+        store.load()
+        #expect(store.settings.unmountAllOnQuit == true)
+
+        try Data(#"{"version":1,"drives":[],"settings":{"unmountAllOnQuit":false}}"#.utf8).write(to: fileURL)
+        store.load()
+        #expect(store.settings.unmountAllOnQuit == false)
+
+        let writer = ConfigStore(directory: dir, unmountAllOnQuitByDefault: true)
+        writer.settings.unmountAllOnQuit = false
+        let reader = ConfigStore(directory: dir, unmountAllOnQuitByDefault: true)
+        reader.load()
+        #expect(reader.settings.unmountAllOnQuit == false)
+    }
+
+    @Test func appSettingsStandaloneDecodeUsesBrandDefaultAndRespectsExplicitValue() throws {
+        #expect(AppSettings().unmountAllOnQuit == Brand.unmountAllOnQuitByDefault)
+        #expect(AppSettings(unmountAllOnQuit: true).unmountAllOnQuit == true)
+
+        let empty = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(empty.unmountAllOnQuit == Brand.unmountAllOnQuitByDefault)
+
+        let explicitTrue = try JSONDecoder().decode(
+            AppSettings.self, from: Data(#"{"unmountAllOnQuit":true}"#.utf8)
+        )
+        #expect(explicitTrue.unmountAllOnQuit == true)
+
+        let explicitFalse = try JSONDecoder().decode(
+            AppSettings.self, from: Data(#"{"unmountAllOnQuit":false}"#.utf8)
+        )
+        #expect(explicitFalse.unmountAllOnQuit == false)
+    }
 }
