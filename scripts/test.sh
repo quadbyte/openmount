@@ -152,7 +152,7 @@ run_test_group() {
         return "$test_exit"
     fi
     if ! grep -Eq 'Test run with [0-9]+ tests? .*passed after' "$log"; then
-        echo "test.sh: FAIL - $group exited before Swift Testing completed" >&2
+        echo "test.sh: FAIL - $group exited cleanly (code 0) before Swift Testing completed" >&2
         return 1
     fi
 }
