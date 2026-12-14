@@ -162,6 +162,7 @@ Sources/OpenMountCore/
     SystemBinaries.swift    ← the injectable binary path table
     DependencyManager.swift ← rclone installation management
     LoginItemManager.swift  ← login item management
+    AppUpdateMonitor.swift  ← bundle-replacement detection, upgrade handoff
     Brand.swift             ← the identity contract
   Models/
     CloudDrive.swift        ← the per-drive model

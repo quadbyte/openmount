@@ -24,7 +24,7 @@ Users who want Backblaze B2, Box, pCloud, Mega, WebDAV, or any other
 non-wizard backend must manually edit OpenMount's rclone.conf (the
 README FAQ documents this path).
 
-## Tier 1: Wizard-supported (5 providers, ~40 distinct services)
+## Tier 1: Wizard-supported (5 providers, 35 distinct services)
 
 | Wizard provider | rclone type | Auth | Services covered |
 |---|---|---|---|
