@@ -197,6 +197,16 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           NOTES="docs/releases/v$VERSION.md"
+          # Fail closed on missing release notes: the runbook (section
+          # 2.2) requires real notes for every release, and the old
+          # "See the commit log for details" fallback silently published
+          # a stub instead. A tag pushed without notes never reaches
+          # the release.
+          if [ ! -f "$NOTES" ]; then
+            echo "FATAL: $NOTES is missing. Write the release notes per" >&2
+            echo "  docs/release-runbook.md section 2.2 before pushing the tag." >&2
+            exit 1
+          fi
           TITLE="OpenMount v$VERSION"
           if [[ "${{ steps.signing.outputs.signed }}" != "true" ]]; then
             TITLE="OpenMount v$VERSION (unsigned)"
@@ -212,11 +222,8 @@ jobs:
           else
             ARGS+=(--latest)
           fi
-          if [ -f "$NOTES" ]; then
-            ARGS+=(--notes-file "$NOTES")
-          else
-            ARGS+=(--notes "OpenMount $VERSION. See the commit log for details.")
-          fi
+          # The guard above proved the notes file exists.
+          ARGS+=(--notes-file "$NOTES")
           # Idempotent on re-runs: upload --clobber if the release exists.
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" "$ZIP.sha256" --clobber
