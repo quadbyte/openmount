@@ -104,8 +104,8 @@ Structure (match the v0.5.0 example):
 5. **Known limitations**: what is NOT in this release (honest; if a
    feature was cut, say so plainly)
 
-Without this file, the release publishes with "See the commit log for
-details" - unacceptable for a milestone.
+Without this file, the release workflow fails closed and nothing is
+published (the publish step hard-fails before creating the release).
 
 ### 2.3 Update ROADMAP.md
 
