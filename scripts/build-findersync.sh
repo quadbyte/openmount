@@ -25,9 +25,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SDK="$(xcrun --show-sdk-path)"
-OUT="build/findersync"
+# OM_BUNDLE_ID / OM_OUT_DIR (optional overrides, for downstream builds
+# that invoke this script directly instead of through `make app`):
+# OM_BUNDLE_ID replaces the bundle id that Brand.swift would supply
+# (the appex id gains the .FinderSync suffix from the plist template),
+# OM_OUT_DIR replaces the output directory. Unset, both keep the
+# upstream defaults. Documented in FORKING.md.
+OUT="${OM_OUT_DIR:-build/findersync}"
+# An empty override already falls back to the default via the :- form;
+# only a catastrophic value reaches the build as-is.
+if [ "$OUT" = "/" ]; then
+    echo "FATAL: OM_OUT_DIR must be a real output directory, not '/'" >&2
+    exit 1
+fi
 APP="$OUT/OpenMountFinderSync.appex"
-EXT_ID="$(python3 scripts/brand.py value bundleIdentifier)"
+EXT_ID="${OM_BUNDLE_ID:-$(python3 scripts/brand.py value bundleIdentifier)}"
 MIN_TARGET=13.0
 
 rm -rf "$OUT"

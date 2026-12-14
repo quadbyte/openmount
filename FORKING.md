@@ -108,6 +108,17 @@ rename by itself: its expectation reads the catalog or `Brand`.
   (`Sources/OpenMountFinderSync/FinderSyncExtension.swift`), and so do
   the appex's names (`Packaging/findersync/Info.plist`,
   `scripts/build-findersync.sh`, `Makefile`).
+- **`OM_BUNDLE_ID` and `OM_OUT_DIR` (build-findersync.sh overrides)** -
+  downstream builds that keep a separate `Brand.swift`, or want an
+  isolated output directory, can invoke
+  `scripts/build-findersync.sh` directly with
+  `OM_BUNDLE_ID=com.example.fork` (the appex bundle id becomes
+  `com.example.fork.FinderSync`; the plist template appends the
+  suffix) and `OM_OUT_DIR=/path/to/out`. Every compile, signing, and
+  per-architecture verification gate runs unchanged. Unset, both
+  default to upstream behavior (`Brand.swift` via
+  `scripts/brand.py`, and `build/findersync`); `make app` always
+  uses the defaults.
 - **`OM_CONFIG_*` environment variables and rclone's `openmount-` style
   cache-dir prefixes** - internal plumbing, invisible to users.
 
