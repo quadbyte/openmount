@@ -100,14 +100,21 @@ for ARCH in arm64 x86_64; do
         echo "  macOS only loads app extension slices that are true executables." >&2
         exit 1
     fi
-    if ! otool -arch "$ARCH" -l "$BIN" 2>/dev/null | grep -q "LC_MAIN"; then
+    # Capture the tool output before matching: under pipefail, a pipe
+    # into grep -q races SIGPIPE (grep exits at the first match while
+    # the tool is still writing; the 141 propagates as a false FATAL).
+    # The || true keeps a failing tool fail-closed: empty output never
+    # matches. Same shape as the entitlements gate above.
+    LOAD_COMMANDS="$(otool -arch "$ARCH" -l "$BIN" 2>/dev/null || true)"
+    if ! grep -q "LC_MAIN" <<<"$LOAD_COMMANDS"; then
         echo "FATAL: the appex ${ARCH} slice has no LC_MAIN entry point" >&2
         echo "  The binary never enters _NSExtensionMain: it launches, exits" >&2
         echo "  0 immediately without registering its XPC service, and pkd" >&2
         echo "  kills it with 'Connection init failed at lookup' (error 45)." >&2
         exit 1
     fi
-    if ! nm -arch "$ARCH" -u "$BIN" 2>/dev/null | grep -q "_NSExtensionMain"; then
+    UNDEFINED_SYMBOLS="$(nm -arch "$ARCH" -u "$BIN" 2>/dev/null || true)"
+    if ! grep -q "_NSExtensionMain" <<<"$UNDEFINED_SYMBOLS"; then
         echo "FATAL: the appex ${ARCH} slice never boots the extension runtime" >&2
         echo "  Without _NSExtensionMain as the entry point the binary launches," >&2
         echo "  exits immediately without registering its XPC service, and pkd" >&2
@@ -134,7 +141,9 @@ if [ -z "$PRINCIPAL" ]; then
     exit 1
 fi
 for ARCH in arm64 x86_64; do
-    if ! nm -arch "$ARCH" "$BIN" 2>/dev/null | grep -q "OBJC_CLASS_\$_${PRINCIPAL}"; then
+    # Same pipefail SIGPIPE guard as the LC_MAIN gate above.
+    ALL_SYMBOLS="$(nm -arch "$ARCH" "$BIN" 2>/dev/null || true)"
+    if ! grep -q "OBJC_CLASS_\$_${PRINCIPAL}" <<<"$ALL_SYMBOLS"; then
         echo "FATAL: the appex ${ARCH} slice's principal class is not visible to the ObjC runtime" >&2
         echo "  NSExtensionPrincipalClass names ${PRINCIPAL}, but no ObjC class" >&2
         echo "  symbol matches it in the ${ARCH} slice: NSClassFromString finds" >&2
