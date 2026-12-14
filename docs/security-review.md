@@ -5,7 +5,9 @@
 > alias, and the optional FUSE-T installer. Credential and remote
 > configuration writes go through rclone's authenticated loopback RC
 > API - secrets never appear in argv; see README.md (Security). The
-> text below predates these changes and is kept as review history.
+> text below predates these changes; item 2's operation count has been
+> aligned with this addendum so the body and the correction no longer
+> disagree.
 
 
 OpenMount mounts cloud storage as real filesystem volumes and handles
@@ -18,8 +20,9 @@ The review covered four areas:
 
 1. Mount/unmount lifecycle (process ordering, stale-mount cleanup, phase
    state machine, orphan reconciliation, wake/network handling).
-2. Privileged execution (the only two admin operations: mount point
-   creation under `/Volumes`, and the FUSE-T package install).
+2. Privileged execution (the only three admin operations: mount point
+   creation under `/Volumes`, the `/etc/hosts` alias, and the optional
+   FUSE-T package install).
 3. Secret handling (tokens, passwords, per-mount API credentials - where
    they live, what appears in logs and error surfaces).
 4. Process-engine concurrency (pipe readers, waiters, task groups,
