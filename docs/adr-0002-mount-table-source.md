@@ -104,7 +104,7 @@ to the next cycle rather than landed as a post-release hotfix:
 - An app-container/sandboxed build becomes real: it would restrict
   spawning /sbin/mount while getfsstat keeps working.
 
-## Interim hardening (this week, not a release blocker)
+## Interim hardening (landed 2026-12-14, PR #109; not a release blocker)
 
 An ambiguity guard in parseMountTable: when a line's head contains
 more than one " on /" occurrence - the exact, complete signature
