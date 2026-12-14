@@ -285,7 +285,13 @@ struct ShellMoreTests {
         try await Task.sleep(nanoseconds: 30_000_000)
         task.cancel()
         await task.value
-        #expect(Date().timeIntervalSince(start) < 1.0)
+        // 1.5, not 1.0: the bound witnesses "cancellation unwound well
+        // before the 10s timeout", and the extra half-second absorbs
+        // runner scheduling jitter - the same margin the sibling test
+        // above uses for the same wall-clock shape (observed 1.036s on
+        // a loaded CI runner, run 49296515811, with the unwind itself
+        // completing in the tens of milliseconds).
+        #expect(Date().timeIntervalSince(start) < 1.5)
         #expect(accumulator.pipe.fileHandleForReading.readabilityHandler != nil)
 
         try accumulator.pipe.fileHandleForWriting.close()
